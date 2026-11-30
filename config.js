@@ -26,7 +26,7 @@ window.TRACKER_CONFIG = {
     messagingSenderId: "640514833879",
     appId: "1:640514833879:web:37ccd63276d815680a9f92"
   },
-  owners: ["gagank4911@gmail.com"],
+  owners: ["gagank4911@gmail.com", "gagan.kumar@1cell.ai", "sumit.halder@1cell.ai"],
   // Starting team (see note 4)
   team: {
     "Sumit":     "sumit.halder@1cell.ai",
