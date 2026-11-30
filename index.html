@@ -649,7 +649,7 @@ body.signed-out .tabs,body.signed-out main.wrap,body.signed-out #signout{display
             <pre class="mono" style="font-size:12px;white-space:pre-wrap;word-break:break-all;margin:0 0 8px;padding:8px;border:1px solid var(--line);border-radius:8px">for r in $(aws ecr describe-repositories --query 'repositories[].repositoryName' --output text); do aws ecr describe-images --repository-name "$r" --output json; done</pre>
             <p class="muted" style="margin:0 0 4px">PowerShell:</p>
             <pre class="mono" style="font-size:12px;white-space:pre-wrap;word-break:break-all;margin:0 0 8px;padding:8px;border:1px solid var(--line);border-radius:8px">foreach ($r in (aws ecr describe-repositories --query 'repositories[].repositoryName' --output text).Split()) { aws ecr describe-images --repository-name $r --output json }</pre>
-            <p class="muted" style="margin:0"><b>One repo</b> after a push: <span class="mono">aws ecr describe-images --repository-name bi/rnaseq</span>. Output of <span class="mono">aws ecr list-images</span> has no repo name: type it in the box below, or put it on the line above each block.</p>
+            <p class="muted" style="margin:0"><b>One repo</b> after a push: <span class="mono">aws ecr describe-images --repository-name bi/rnaseq</span>. <b><span class="mono">aws ecr list-images</span></b> output has no repo name, so copy the whole terminal, commands included: each output is matched to its <span class="mono">--repository-name</span> command, in order. For a single output you can type the repo name in the box below instead.</p>
           </details>
           <textarea id="imp-text" rows="8" class="mono" spellcheck="false" placeholder="Paste here" style="font-size:12px"></textarea>
           <label class="field" style="margin-top:8px"><span>Repo <em>(only for list-images output of one repo)</em></span><input id="imp-repo" list="img-repos" maxlength="200" placeholder="e.g. bi/rnaseq" autocomplete="off"></label>
@@ -2110,7 +2110,7 @@ function jsonBlocks(text) {
     if (c === '{') { if (!depth) start = i; depth++; }
     else if (c === '}' && depth) {
       if (!--depth) {
-        try { out.push({obj: JSON.parse(text.slice(start, i + 1)), before: text.slice(gapFrom, start)}); } catch (e) {}
+        try { out.push({obj: JSON.parse(text.slice(start, i + 1)), before: text.slice(gapFrom, start), end: i + 1}); } catch (e) {}
         gapFrom = i + 1;
       }
     }
@@ -2123,12 +2123,29 @@ const tagRank = v => (v.tags || []).map(t => t === 'latest' ? [1e9] : (t.match(/
 const rankCmp = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] ?? -1) - (b[i] ?? -1); if (d) return d; } return 0; };
 // Reads AWS CLI output:
 //  - aws ecr describe-images (has the repo name, tags and push date for every image), any number of repos pasted together;
-//  - aws ecr list-images, with the repo name on the line above each block (or in `fallbackRepo` when there is one block).
-// Anything else is read as the team's sheet. Returns {repos, unnamed}: unnamed = list-images blocks with no repo name.
+//  - aws ecr list-images. Its output has no repo name, so the name comes from (in order):
+//      the `--repository-name X` commands in the paste, matched to the outputs in order. That works whether each
+//      command is right above its output, or all commands were pasted into the terminal first and the outputs came
+//      after. A command followed by an AWS error has no output, so it is skipped;
+//      else a line with just the repo name above the block; else `fallbackRepo` when there is one block.
+// Anything else is read as the team's sheet.
+// Returns {repos, unnamed, unmatched}: unnamed = list-images blocks with no name; unmatched = commands with no output.
 function parseImageInput(text, fallbackRepo) {
-  const blocks = jsonBlocks(String(text)).filter(b => b.obj && (Array.isArray(b.obj.imageDetails) || Array.isArray(b.obj.imageIds)));
-  if (!blocks.length) return {repos: parseImageSheet(text), unnamed: 0};
+  text = String(text);
+  const blocks = jsonBlocks(text).filter(b => b.obj && (Array.isArray(b.obj.imageDetails) || Array.isArray(b.obj.imageIds)));
+  if (!blocks.length) return {repos: parseImageSheet(text), unnamed: 0, unmatched: []};
   const repos = new Map(); let unnamed = 0;
+  // Commands waiting for their output. An AWS error removes the command it belongs to: the last command in the same
+  // stretch of text, or (when all commands were pasted first) the oldest one still waiting.
+  const queue = [];
+  const readCommands = seg => {
+    const own = [];
+    for (const m of seg.matchAll(/--repository-name[\s=]+["']?([^\s"']+)|(An error occurred|aws: error|usage: aws|Could not connect)/gi)) {
+      if (m[1]) { const n = m[1].toLowerCase(); if (IMG_NAME_RE.test(n)) { queue.push(n); own.push(n); } }
+      else if (own.length) { const n = own.pop(); queue.splice(queue.lastIndexOf(n), 1); }
+      else queue.shift();
+    }
+  };
   const repoOf = name => { let r = repos.get(name); if (!r) { r = {name, registry: '', raw: []}; repos.set(name, r); } return r; };
   const nIds = blocks.filter(b => b.obj.imageIds).length, fb = String(fallbackRepo || '').trim().toLowerCase();
   for (const {obj, before} of blocks) {
@@ -2142,8 +2159,9 @@ function parseImageInput(text, fallbackRepo) {
       }
       continue;
     }
+    readCommands(before);
     const lines = before.split(/\r?\n/).map(s => s.trim().replace(/^["'#>$\s]+|["':\s]+$/g, '').toLowerCase()).filter(Boolean);
-    const name = lines.reverse().find(l => IMG_NAME_RE.test(l)) || (nIds === 1 && IMG_NAME_RE.test(fb) ? fb : '');
+    const name = queue.shift() || lines.reverse().find(l => IMG_NAME_RE.test(l)) || (nIds === 1 && IMG_NAME_RE.test(fb) ? fb : '');
     if (!name) { unnamed++; continue; }
     const r = repoOf(name);
     for (const x of obj.imageIds) {
@@ -2151,7 +2169,8 @@ function parseImageInput(text, fallbackRepo) {
       if (/^sha256:[0-9a-f]{64}$/.test(dg)) r.raw.push({digest: dg, tags: x.imageTag && IMG_TAG_RE.test(x.imageTag) ? [x.imageTag] : [], note: ''});
     }
   }
-  return {unnamed, repos: [...repos.values()].map(r => {
+  readCommands(text.slice(blocks[blocks.length - 1].end)); // commands after the last output
+  return {unnamed, unmatched: queue.splice(0), repos: [...repos.values()].map(r => {
     // oldest first (the import puts each one on top, so the newest ends up first)
     const vs = r.raw.reduce((acc, v) => mergeVersion(acc, v, null, true), [])
       .sort((a, b) => String(a.pushedAt || '').localeCompare(String(b.pushedAt || '')) || rankCmp(tagRank(a), tagRank(b)));
@@ -2245,7 +2264,7 @@ function renderImport() {
   const newV = p.reduce((n, r) => { const ex = (S.images.get(imgId(r.name)) || {}).versions || []; return n + r.versions.filter(v => !(v.digest && ex.some(x => x.digest === v.digest))).length; }, 0);
   const rp = $('#imp-replace').checked, keep = new Set(p.map(r => imgId(r.name)));
   const goneR = rp ? [...S.images.keys()].filter(id => !keep.has(id)).length : 0;
-  $('#imp-sum').textContent = $('#imp-text').value.trim() ? (p.length ? `Found ${p.length} repo${p.length === 1 ? '' : 's'} and ${vs} version${vs === 1 ? '' : 's'}. New: ${newR} repo${newR === 1 ? '' : 's'}, ${newV} version${newV === 1 ? '' : 's'}.${rp ? ` Removes ${goneR} repo${goneR === 1 ? '' : 's'} not in the paste.` : ''}` : 'No repos found in that text.') + (res.unnamed ? ` ${res.unnamed} block${res.unnamed === 1 ? ' has' : 's have'} no repo name and will be skipped: put the repo name on the line above each, or use describe-images.` : '') : '';
+  $('#imp-sum').textContent = $('#imp-text').value.trim() ? (p.length ? `Found ${p.length} repo${p.length === 1 ? '' : 's'} and ${vs} version${vs === 1 ? '' : 's'}. New: ${newR} repo${newR === 1 ? '' : 's'}, ${newV} version${newV === 1 ? '' : 's'}.${rp ? ` Removes ${goneR} repo${goneR === 1 ? '' : 's'} not in the paste.` : ''}` : 'No repos found in that text.') + (res.unnamed ? ` ${res.unnamed} block${res.unnamed === 1 ? ' has' : 's have'} no repo name and will be skipped: put the repo name on the line above each, or use describe-images.` : '') + (res.unmatched.length ? ` No output found for: ${res.unmatched.join(', ')}. Outputs were matched to the commands in order, so if one of these is not at the end of your list, the names may be shifted: check a repo or two after importing.` : '') : '';
   const b = $('#imp-go');
   b.disabled = !p.length || !canAct();
   if (b.dataset.armed !== '1') b.textContent = rp ? 'Replace list' : 'Import';
