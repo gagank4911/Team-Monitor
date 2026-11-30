@@ -977,8 +977,9 @@ const who = (id, size) => `<span class="who">${avatar(id, size)}<span class="nm"
 function setHTML(el, html) { if (el && el._h !== html) { el.innerHTML = html; el._h = html; } }
 const ready = () => S.status === 'ready';
 const canAct = () => ready() && !S.ro;
-// The admin (an owner in config.js) runs the board but is not one of the employees on it
-const isOwnerId = id => TD.roleOf[id] === 'owner';
+// An owner signing in with an email outside the team domain (e.g. a personal Gmail) runs the board
+// but is not one of the employees on it. Owners with a team email are also employees and stay on the board.
+const isOwnerId = id => TD.roleOf[id] === 'owner' && !(TD.domain && TD.lc(TD.emailOf[id]).endsWith('@' + TD.domain));
 const people = () => [...S.roster.entries()].filter(([id, d]) => !d.removed && !isOwnerId(id)).map(([id]) => id)
   .sort((a, b) => (a === S.me ? -1 : b === S.me ? 1 : nm(a).localeCompare(nm(b))));
 
@@ -1591,21 +1592,23 @@ function renderToday() {
 
   // team today
   const ppl = people();
-  /* Four statuses for everyone: in office, working from home, on leave, not checked in. Someone who has
-     checked out still shows where they worked today. A day off for that person shows as "Day off". */
+  /* Statuses for everyone: in office, working from home, checked out, on leave, not checked in.
+     Someone who has checked out shows as "Checked out" with where they worked today (it changes back
+     if they check in again). A day off for that person shows as "Day off". */
   const nowD = new Date();
   const st = ppl.map(id => {
     const s = todayStatus(id), a = s.a;
+    if (a && a.inAt && a.outAt) return {id, k: 'out', label: `Checked out · ${a.mode === 'wfh' ? 'Home' : 'Office'}`};
     if (a && a.inAt) return a.mode === 'wfh' ? {id, k: 'wfh', label: 'Working from home'} : {id, k: 'office', label: 'In office'};
     if (s.k === 'leave') return {id, k: 'leave', label: s.label};
     if (!isWorkDay(id, nowD)) return {id, k: 'off', label: 'Day off'};
     return {id, k: 'idle', label: 'Not checked in'};
   });
-  const order = {office: 0, wfh: 1, leave: 2, idle: 3, off: 4};
+  const order = {office: 0, wfh: 1, out: 2, leave: 3, idle: 4, off: 5};
   st.sort((x, y) => order[x.k] - order[y.k] || nm(x.id).localeCompare(nm(y.id)));
   const c = k => st.filter(x => x.k === k).length;
   setHTML($('#tally'), ppl.length ? [
-    [c('office'), 'in office', 'office'], [c('wfh'), 'working from home', 'wfh'],
+    [c('office'), 'in office', 'office'], [c('wfh'), 'working from home', 'wfh'], [c('out'), 'checked out', ''],
     [c('leave'), 'on leave', 'leave'], [c('idle'), 'not checked in', ''], [c('off'), 'day off', '']].filter(x => x[0]).map(x => `<span class="chip ${x[2]}">${x[0]} ${x[1]}</span>`).join('') : '');
   // Everyone (managers included) sees only the status: no times, hours or locations.
   setHTML($('#team-today'), ppl.length ? `<div class="trow simple head"><span>Person</span><span>Status</span></div>` + st.map(x =>
