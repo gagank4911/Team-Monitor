@@ -1,0 +1,4 @@
+# Local data and Firebase keys: never pushed (the repo is public)
+firebase-seed/
+*serviceAccount*.json
+node_modules/
