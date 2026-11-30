@@ -13,7 +13,7 @@ Attendance, leave/WFH, tasks, timesheets, stats and team bonding for the team. I
 | Timesheet | Everyone (managers: anyone's) | Daily check-in/out, hours, extra hours, overtime work, CSV download |
 | Team | Everyone | Team overview; managers set Saturday groups, display names and settings |
 | Team bonding | Everyone (managers edit) | One activity per two-month cycle, done / planned / missed |
-| Docker images | Everyone (managers edit) | Images in the private registry: each repo's versions with tags, digest, commit note, push date and who pushed. Managers can paste the team sheet to import it |
+| Docker images | Everyone (managers edit) | Images in the private registry: each repo's versions with tags, digest, commit note, push date and who pushed. Managers import by pasting `aws ecr describe-images` output (all repos at once; the command is shown in the app), `list-images` output or the team sheet |
 | Stats | Managers | Tasks, hours, extra hours, office % per person |
 
 ### Notifications

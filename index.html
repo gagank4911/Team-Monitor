@@ -640,10 +640,19 @@ body.signed-out .tabs,body.signed-out main.wrap,body.signed-out #signout{display
         </form>
       </div>
       <div class="card admin-only">
-        <div class="card-head"><h2>Import from a sheet</h2></div>
+        <div class="card-head"><h2>Import from the registry</h2></div>
         <fieldset class="fs" id="imp-fs">
-          <p class="muted" style="margin:0 0 8px">Select the rows in your sheet (Repo Name, Docker Image Name, Versions, Commit), copy, and paste here. Output of <span class="mono">aws ecr list-images</span> works too, with the repo name on the line above it. Importing adds and updates; it never deletes, unless you tick Replace.</p>
+          <p class="muted" style="margin:0 0 8px">Paste the output of an AWS command, or rows copied from the team sheet. Importing adds and updates; it never deletes, unless you tick Replace.</p>
+          <details style="margin:0 0 8px">
+            <summary class="muted" style="cursor:pointer">Which command to run</summary>
+            <p class="muted" style="margin:8px 0 4px"><b>All repos at once</b> (recommended: includes repo names and push dates). Bash / Git Bash:</p>
+            <pre class="mono" style="font-size:12px;white-space:pre-wrap;word-break:break-all;margin:0 0 8px;padding:8px;border:1px solid var(--line);border-radius:8px">for r in $(aws ecr describe-repositories --query 'repositories[].repositoryName' --output text); do aws ecr describe-images --repository-name "$r" --output json; done</pre>
+            <p class="muted" style="margin:0 0 4px">PowerShell:</p>
+            <pre class="mono" style="font-size:12px;white-space:pre-wrap;word-break:break-all;margin:0 0 8px;padding:8px;border:1px solid var(--line);border-radius:8px">foreach ($r in (aws ecr describe-repositories --query 'repositories[].repositoryName' --output text).Split()) { aws ecr describe-images --repository-name $r --output json }</pre>
+            <p class="muted" style="margin:0"><b>One repo</b> after a push: <span class="mono">aws ecr describe-images --repository-name bi/rnaseq</span>. Output of <span class="mono">aws ecr list-images</span> has no repo name: type it in the box below, or put it on the line above each block.</p>
+          </details>
           <textarea id="imp-text" rows="8" class="mono" spellcheck="false" placeholder="Paste here" style="font-size:12px"></textarea>
+          <label class="field" style="margin-top:8px"><span>Repo <em>(only for list-images output of one repo)</em></span><input id="imp-repo" list="img-repos" maxlength="200" placeholder="e.g. bi/rnaseq" autocomplete="off"></label>
           <label class="check" style="margin-top:8px"><input type="checkbox" id="imp-replace"> Replace the whole list with this paste (repos and versions not in it are removed)</label>
           <div class="form-foot"><span class="muted" id="imp-sum"></span><button class="btn primary" type="button" id="imp-go" disabled>Import</button></div>
         </fieldset>
@@ -2091,6 +2100,64 @@ function parseImageSheet(text) {
   return [...repos.values()].map(r => ({name: r.name, uri: r.uri,
     versions: r.raw.reduce((vs, v) => mergeVersion(vs, {digest: v.digest, tags: v.tags, note: v.note}, null, true), [])}));
 }
+// Finds each top-level {...} JSON object in the text, with the text just before it (where a repo name may be written).
+function jsonBlocks(text) {
+  const out = []; let depth = 0, start = -1, inStr = false, esc = false, gapFrom = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
+    if (c === '"') { if (depth) inStr = true; continue; }
+    if (c === '{') { if (!depth) start = i; depth++; }
+    else if (c === '}' && depth) {
+      if (!--depth) {
+        try { out.push({obj: JSON.parse(text.slice(start, i + 1)), before: text.slice(gapFrom, start)}); } catch (e) {}
+        gapFrom = i + 1;
+      }
+    }
+  }
+  return out;
+}
+const imgDay = t => { if (t == null || t === '') return ''; const d = new Date(typeof t === 'number' ? (t < 1e12 ? t * 1000 : t) : t); return isNaN(d) ? '' : dkey(d); };
+const tagRank = v => (v.tags || []).map(t => t === 'latest' ? [1e9] : (t.match(/\d+/g) || []).map(Number))
+  .reduce((m, a) => { for (let i = 0; i < Math.max(a.length, m.length); i++) { const d = (a[i] ?? -1) - (m[i] ?? -1); if (d) return d > 0 ? a : m; } return m; }, [-1]);
+const rankCmp = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] ?? -1) - (b[i] ?? -1); if (d) return d; } return 0; };
+// Reads AWS CLI output:
+//  - aws ecr describe-images (has the repo name, tags and push date for every image), any number of repos pasted together;
+//  - aws ecr list-images, with the repo name on the line above each block (or in `fallbackRepo` when there is one block).
+// Anything else is read as the team's sheet. Returns {repos, unnamed}: unnamed = list-images blocks with no repo name.
+function parseImageInput(text, fallbackRepo) {
+  const blocks = jsonBlocks(String(text)).filter(b => b.obj && (Array.isArray(b.obj.imageDetails) || Array.isArray(b.obj.imageIds)));
+  if (!blocks.length) return {repos: parseImageSheet(text), unnamed: 0};
+  const repos = new Map(); let unnamed = 0;
+  const repoOf = name => { let r = repos.get(name); if (!r) { r = {name, registry: '', raw: []}; repos.set(name, r); } return r; };
+  const nIds = blocks.filter(b => b.obj.imageIds).length, fb = String(fallbackRepo || '').trim().toLowerCase();
+  for (const {obj, before} of blocks) {
+    if (obj.imageDetails) {
+      for (const d of obj.imageDetails) {
+        const dg = String(d.imageDigest || '').toLowerCase();
+        if (!d.repositoryName || !/^sha256:[0-9a-f]{64}$/.test(dg)) continue;
+        const r = repoOf(String(d.repositoryName).toLowerCase());
+        if (d.registryId) r.registry = String(d.registryId);
+        r.raw.push({digest: dg, tags: (d.imageTags || []).filter(t => IMG_TAG_RE.test(t)), note: '', pushedAt: imgDay(d.imagePushedAt)});
+      }
+      continue;
+    }
+    const lines = before.split(/\r?\n/).map(s => s.trim().replace(/^["'#>$\s]+|["':\s]+$/g, '').toLowerCase()).filter(Boolean);
+    const name = lines.reverse().find(l => IMG_NAME_RE.test(l)) || (nIds === 1 && IMG_NAME_RE.test(fb) ? fb : '');
+    if (!name) { unnamed++; continue; }
+    const r = repoOf(name);
+    for (const x of obj.imageIds) {
+      const dg = String(x.imageDigest || '').toLowerCase();
+      if (/^sha256:[0-9a-f]{64}$/.test(dg)) r.raw.push({digest: dg, tags: x.imageTag && IMG_TAG_RE.test(x.imageTag) ? [x.imageTag] : [], note: ''});
+    }
+  }
+  return {unnamed, repos: [...repos.values()].map(r => {
+    // oldest first (the import puts each one on top, so the newest ends up first)
+    const vs = r.raw.reduce((acc, v) => mergeVersion(acc, v, null, true), [])
+      .sort((a, b) => String(a.pushedAt || '').localeCompare(String(b.pushedAt || '')) || rankCmp(tagRank(a), tagRank(b)));
+    return {name: r.name, uri: '', registry: r.registry, versions: vs.map(v => { const {k, ...rest} = v; return rest; })};
+  })};
+}
 async function importImages(parsed, replace) {
   // replace: the list becomes exactly what was pasted. Repos and versions not in the paste are removed; a version
   // that is still there keeps its push date, pushed-by and (when the paste has none) its commit note.
@@ -2101,12 +2168,15 @@ async function importImages(parsed, replace) {
     for (const v of r.versions) {
       const prev = v.digest ? old.find(x => x.digest === v.digest) : null;
       if (!prev) nv++;
-      const nv2 = replace && prev ? {...v, note: v.note || prev.note || '', pushedAt: prev.pushedAt || '', pushedBy: prev.pushedBy || ''} : v;
+      const nv2 = replace && prev ? {...v, note: v.note || prev.note || '', pushedAt: v.pushedAt || prev.pushedAt || '', pushedBy: prev.pushedBy || ''} : v;
       vs = mergeVersion(vs, nv2, null, false);
       if (replace && prev) { const hit = vs.find(x => x.digest === v.digest); if (hit) hit.k = prev.k || hit.k; }
     }
     if (!ex) nr++;
-    return ['set', S.db.doc('images/' + id), {name: r.name, uri: r.uri || (ex && ex.uri) || '', versions: vs, updatedBy: S.me, updatedAt: now,
+    // AWS output has no full URI: keep the one on file, or build it from another repo in the same registry
+    const host = r.registry ? ([...S.images.values()].map(x => String(x.uri || '')).find(u => u.startsWith(r.registry + '.')) || '').split('/')[0] : '';
+    const uri = r.uri || (ex && ex.uri) || (host ? host + '/' + r.name : '');
+    return ['set', S.db.doc('images/' + id), {name: r.name, uri, versions: vs, updatedBy: S.me, updatedAt: now,
       ...(ex ? {createdBy: ex.createdBy || S.me, createdAt: ex.createdAt || now} : {createdBy: S.me, createdAt: now})}];
   });
   const keep = new Set(parsed.map(r => imgId(r.name)));
@@ -2169,13 +2239,13 @@ function resetImgForm() {
   $('#img-date').value = todayKey(); $('#img-by').value = S.me || '';
 }
 function renderImport() {
-  const p = S.imgParsed = parseImageSheet($('#imp-text').value);
+  const res = parseImageInput($('#imp-text').value, $('#imp-repo').value), p = S.imgParsed = res.repos;
   const vs = p.reduce((n, r) => n + r.versions.length, 0);
   const newR = p.filter(r => !S.images.has(imgId(r.name))).length;
   const newV = p.reduce((n, r) => { const ex = (S.images.get(imgId(r.name)) || {}).versions || []; return n + r.versions.filter(v => !(v.digest && ex.some(x => x.digest === v.digest))).length; }, 0);
   const rp = $('#imp-replace').checked, keep = new Set(p.map(r => imgId(r.name)));
   const goneR = rp ? [...S.images.keys()].filter(id => !keep.has(id)).length : 0;
-  $('#imp-sum').textContent = $('#imp-text').value.trim() ? (p.length ? `Found ${p.length} repo${p.length === 1 ? '' : 's'} and ${vs} version${vs === 1 ? '' : 's'}. New: ${newR} repo${newR === 1 ? '' : 's'}, ${newV} version${newV === 1 ? '' : 's'}.${rp ? ` Removes ${goneR} repo${goneR === 1 ? '' : 's'} not in the paste.` : ''}` : 'No repos found in that text.') : '';
+  $('#imp-sum').textContent = $('#imp-text').value.trim() ? (p.length ? `Found ${p.length} repo${p.length === 1 ? '' : 's'} and ${vs} version${vs === 1 ? '' : 's'}. New: ${newR} repo${newR === 1 ? '' : 's'}, ${newV} version${newV === 1 ? '' : 's'}.${rp ? ` Removes ${goneR} repo${goneR === 1 ? '' : 's'} not in the paste.` : ''}` : 'No repos found in that text.') + (res.unnamed ? ` ${res.unnamed} block${res.unnamed === 1 ? ' has' : 's have'} no repo name and will be skipped: put the repo name on the line above each, or use describe-images.` : '') : '';
   const b = $('#imp-go');
   b.disabled = !p.length || !canAct();
   if (b.dataset.armed !== '1') b.textContent = rp ? 'Replace list' : 'Import';
@@ -2781,6 +2851,7 @@ $('#img-form').addEventListener('submit', async e => {
 });
 $('#imp-text').addEventListener('input', renderImport);
 $('#imp-replace').addEventListener('change', renderImport);
+$('#imp-repo').addEventListener('input', renderImport);
 $('#imp-go').addEventListener('click', async () => {
   if (!canAct() || !S.admin || !S.imgParsed.length) return;
   const b = $('#imp-go'), replace = $('#imp-replace').checked;
@@ -2794,7 +2865,7 @@ $('#imp-go').addEventListener('click', async () => {
   const ok = await guard(async () => { res = await importImages(S.imgParsed, replace); });
   if (ok && res) {
     toast(`${replace ? 'List replaced' : 'Imported'}. ${res.nr} new repo${res.nr === 1 ? '' : 's'}, ${res.nv} new version${res.nv === 1 ? '' : 's'}${res.removed ? `, ${res.removed} repo${res.removed === 1 ? '' : 's'} removed` : ''}.`);
-    $('#imp-text').value = ''; $('#imp-replace').checked = false; renderImport();
+    $('#imp-text').value = ''; $('#imp-repo').value = ''; $('#imp-replace').checked = false; renderImport();
   }
 });
 // Copy an image URI, pull address (uri:tag) or digest. Works for everyone, including read-only viewers.
