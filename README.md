@@ -70,7 +70,19 @@ These rules are enforced by the database (`firestore.rules`), not only by the pa
 
 The team is stored in the database, not in the code.
 
-**Owners** (admins: always managers, never locked out, may use a non-company email): in Firebase console > Firestore > Data, create collection `config`, document `owners`, field `emails` of type **array**, one lowercase email per entry. Do this **before** publishing `firestore.rules`. Edit this document in the console to add or remove an owner; the app can't change it.
+**Owners** (admins: always managers, never locked out, may use a non-company email). Do this **before** publishing `firestore.rules`. In Firebase console > Firestore Database > Data:
+
+1. **+ Start collection** > Collection ID `config` > **Next**.
+2. Document ID `owners` (type it; don't use Auto-ID).
+3. Field name `emails`, type **array**. Add each owner's email as a **string** item, all lowercase.
+4. **Save**.
+
+Edit this document in the console to add or remove an owner; the app can't change it. No emails go in `firestore.rules` or the code.
+
+- An owner with a company email is a **manager on the team**.
+- An owner with any other email is the **admin account** (`gagank4911@gmail.com`): full access, but not shown as part of the team. It also needs a team record, added in the console (the Team tab only accepts company emails): `members` > **+ Add document** > Document ID = the admin email, string fields `id` = `admin`, `name` = `Admin`, `role` = `manager`.
+
+**Signing in as the admin:** open Team Desk, enter the admin email and password, press **Sign in** (not Create account). Forgot the password? Enter the email and press **Forgot password**. If you see "Only @… email addresses can use Team Desk", the email is missing from `config/owners` or the new rules aren't published. If you see "Not on the team yet", the `members` record above is missing.
 
 Everyone else is added in the app: **Team tab > Add a teammate**, with their work email (lowercase), role, birthday and Saturday group.
 

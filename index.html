@@ -782,11 +782,28 @@ window.claude = {use: async name => { const c = await ctxP; return c ? (c[name] 
 const okDomain = e => !DOMAIN || lc(e).endsWith('@' + DOMAIN) || OWNERS.includes(lc(e)); // owners may use any email
 /* The owner list is readable only by signed-in, verified people the database rules accept (team-domain emails and owners).
    Anyone else gets "permission denied", which means: not an owner. */
+/* Returns what went wrong, if anything, so an owner who can't get in is told why.
+   The raw error is kept in ownersErr and everything is logged to the browser console (F12 > Console). */
+let ownersErr = null;
 async function loadOwners(fs) {
-  OWNERS.length = 0;
-  try { const d = await fs.doc('config/owners').get(); if (d.exists) OWNERS.push(...(d.data().emails || []).map(lc).filter(Boolean)); }
-  catch (e) { if (e && e.code !== 'permission-denied') console.error('Owner list', e); }
+  OWNERS.length = 0; ownersErr = null;
+  try {
+    const d = await fs.doc('config/owners').get();
+    if (!d.exists) { console.warn('[Team Desk] config/owners: document does not exist'); return 'missing'; }
+    const v = d.data().emails;
+    console.info('[Team Desk] config/owners data:', d.data());
+    if (!Array.isArray(v)) { console.warn('[Team Desk] config/owners: "emails" is', typeof v, v); return 'notarray'; }
+    OWNERS.push(...v.map(lc).filter(Boolean));
+    console.info('[Team Desk] owners:', OWNERS);
+    return '';
+  } catch (e) {
+    ownersErr = e;
+    console.error('[Team Desk] reading config/owners failed:', e && e.code, e && e.message, e);
+    return e && e.code === 'permission-denied' ? 'denied' : 'error';
+  }
 }
+// A message to show on the sign-in screen after we sign someone out (signing out re-draws that screen)
+let authNote = '';
 const MSG = {
   'auth/invalid-credential': 'Email or password is wrong.', 'auth/wrong-password': 'Email or password is wrong.',
   'auth/user-not-found': 'No account for that email. Press Create account.', 'auth/email-already-in-use': 'That email already has an account. Press Sign in.',
@@ -848,12 +865,27 @@ function start() {
   }
 
   auth.onAuthStateChanged(async u => {
-    if (!u) { gate('signin'); return; }
+    if (!u) { gate('signin', authNote); authNote = ''; return; }
     if (!u.emailVerified) { $('#a-vemail').textContent = u.email; gate('verify'); return; }
     if (started) return;
     started = true;
-    await loadOwners(fs);
-    if (!okDomain(u.email)) { started = false; auth.signOut(); gate('signin', `Only @${DOMAIN} email addresses can use Team Desk.`); return; }
+    const ownErr = await loadOwners(fs);
+    // An email outside the company domain gets in if it's an owner, or if it has a team record (members/<email>),
+    // which only a manager or the Firebase console can create. That's how the admin account signs in.
+    const outsiderDoc = okDomain(u.email) ? null : await fs.doc('members/' + lc(u.email)).get().catch(e => { console.error('[Team Desk] members record', e); return null; });
+    if (!okDomain(u.email) && !(outsiderDoc && outsiderDoc.exists)) {
+      started = false;
+      authNote = `Only @${DOMAIN} email addresses can use Team Desk, plus accounts with a team record in the database (members/${lc(u.email)}). ` + ({
+        denied: 'The database refused to read the owner list. Either (1) the latest firestore.rules are not published (Firebase console > Firestore Database > Rules > paste > Publish), or (2) config/owners does not exist or this email is not in its "emails" array.',
+        missing: 'The owner list is missing: in the Firebase console create collection "config", document "owners", with a field "emails" of type array.',
+        notarray: 'In the Firebase console, config/owners has "emails" that isn\'t an array. Change its type to array, with one email per item.',
+        error: "Couldn't load the owner list. Check your connection and try again."
+      }[ownErr] || `${lc(u.email)} isn't in the owner list (config/owners > emails). Check the spelling there.`)
+        + (ownersErr ? ` [Error: ${ownersErr.code || 'unknown'}: ${ownersErr.message || ownersErr}]` : '')
+        + ` [Signed in as ${lc(u.email)}, email verified: ${u.emailVerified}, owners found: ${OWNERS.length ? OWNERS.join(', ') : 'none'}]`;
+      console.error('[Team Desk] sign-in refused:', authNote);
+      auth.signOut(); gate('signin', authNote); return;
+    }
     const em = lc(u.email), owner = OWNERS.includes(em);
     let mineDoc = await fs.doc('members/' + em).get().catch(() => null);
     if (owner && !(mineDoc && mineDoc.exists)) {
@@ -861,6 +893,8 @@ function start() {
       mineDoc = await fs.doc('members/' + em).get().catch(() => null);
     }
     if (!(mineDoc && mineDoc.exists)) { started = false; gate('nomember', u.email); return; }
+    // Owners are always managers: keep that in their team record too, so it doesn't depend on the owner list alone
+    if (owner && mineDoc.data().role !== 'manager') await fs.doc('members/' + em).update({role: 'manager'}).catch(e => console.error('Owner role', e));
     // Load the whole team and keep it up to date
     await new Promise(res => {
       let first = true;
@@ -986,8 +1020,11 @@ const ready = () => S.status === 'ready';
 const canAct = () => ready() && !S.ro;
 // An owner signing in with an email outside the team domain (e.g. a personal Gmail) runs the board
 // but is not one of the employees on it. Owners with a team email are also employees and stay on the board.
-const isOwnerId = id => TD.roleOf[id] === 'owner' && !(TD.domain && TD.lc(TD.emailOf[id]).endsWith('@' + TD.domain));
-const people = () => [...S.roster.entries()].filter(([id, d]) => !d.removed && !isOwnerId(id)).map(([id]) => id)
+/* The admin account (an owner whose email is outside the company domain) runs the app but isn't part of the team:
+   it's left out of the team list, calendar, stats and timesheet. Owners with a company email (Gagan, Sumit) are
+   managers on the team. Decided by the email alone, so it holds even before the owner list has loaded. */
+const notOnTeam = id => !!TD.domain && !!TD.emailOf[id] && !TD.lc(TD.emailOf[id]).endsWith('@' + TD.domain);
+const people = () => [...S.roster.entries()].filter(([id, d]) => !d.removed && !notOnTeam(id)).map(([id]) => id)
   .sort((a, b) => (a === S.me ? -1 : b === S.me ? 1 : nm(a).localeCompare(nm(b))));
 
 let toastT;
@@ -1378,6 +1415,8 @@ function regFormHTML() {
   </div></td></tr>`;
 }
 const ordinal = n => n + (n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
+/* Today's status is shown only when someone is away from the office: on leave or working from home. */
+const awayChip = s => ['leave', 'wfh', 'wfhplan'].includes(s.k) ? `<span class="chip ${chipClass(s.k)}">${esc(s.label)}</span>` : '';
 const chipClass = k => ({office: 'office', wfh: 'wfh', wfhplan: 'wfh pending', leave: 'leave', out: '', idle: '', off: ''}[k] || '');
 
 /* ---------- rendering ---------- */
@@ -1515,7 +1554,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.notifOpe
 window.addEventListener('resize', () => { if (S.notifOpen) placeNotifs(); });
 function renderHeader() {
   $('#today-date').textContent = new Date().toLocaleDateString([], {weekday: 'long', day: 'numeric', month: 'long'});
-  setHTML($('#me-chip'), S.me ? `${avatar(S.me, 26)}<span class="nm">${nameHTML(S.me)}</span><span class="role">${TD.roleOf[S.me] === 'owner' ? 'Admin' : S.admin ? 'Manager' : 'Employee'}</span>` : '');
+  setHTML($('#me-chip'), S.me ? `${avatar(S.me, 26)}<span class="nm">${nameHTML(S.me)}</span><span class="role">${notOnTeam(S.me) ? 'Admin' : S.admin ? 'Manager' : 'Employee'}</span>` : '');
   const pend = S.admin ? allReqs().filter(r => r.status === 'pending').length + pendingRegs().length : 0;
   const pc = $('#pending-count'); pc.hidden = !pend; pc.textContent = pend;
 }
@@ -1541,7 +1580,7 @@ function renderToday() {
   const me = todayStatus(S.me);
   const os = officeStats(S.me, mkey(new Date()) + '-01', t);
   setHTML($('#punch'), `<div class="hello">${hello}</div>
-    <div><span class="chip ${chipClass(me.k)}">${esc(me.label)}</span></div>
+    ${awayChip(me) ? `<div>${awayChip(me)}</div>` : ''}
     ${me.k === 'office' && !S.admin ? '<div class="faint" style="font-size:12px">Working from home? Apply for WFH on the Leave &amp; WFH tab.</div>' : ''}
     <div class="muted">Office attendance this month: ${pctHTML(os.pct)} <span class="faint">· target 67% · ${os.office} of ${os.base} working days in office</span></div>`);
 
@@ -1875,7 +1914,7 @@ function renderTeam() {
   const fmtBd = id => { const b = bdOf(id); if (!b) return '<span class="faint">—</span>'; const [d, mo] = b.split('-').map(Number); return esc(new Date(2000, mo - 1, d).toLocaleDateString([], {day: 'numeric', month: 'short'})); };
   const roleCell = id => {
     const r = TD.roleOf[id];
-    if (r === 'owner') return '<span class="chip" title="Set in config.js and firestore.rules; always has full access">Admin</span>';
+    if (r === 'owner') return '<span class="chip" title="Owner (database config/owners): always a manager and can\'t be removed">Manager</span>';
     if (!r) return '<span class="faint">No access</span>';
     return `<select data-rolefor="${esc(id)}" aria-label="Role of ${esc(nm(id))}" style="width:auto" ${canAct() && id !== S.me ? '' : 'disabled'}><option value="member" ${r === 'member' ? 'selected' : ''}>Employee</option><option value="manager" ${r === 'manager' ? 'selected' : ''}>Manager</option></select>`;
   };
@@ -1886,7 +1925,7 @@ function renderTeam() {
       const wfh = monthDays(m).filter(k => k <= todayKey() && isWorkDay(id, pkey(k)) && !fullLeaveOn(id, k) && wfhOn(id, k, S.att.get(id)?.get(k))).length;
       const open = tasks.filter(x => x.uid === id && x.status !== 'done');
       const over = open.filter(x => x.due && x.due < todayKey()).length;
-      return `<tr><td>${who(id)}</td>${S.admin ? `<td>${roleCell(id)}</td><td>${dnInput(id)}</td>` : ''}<td><span class="chip ${chipClass(s.k)}">${esc(s.label)}</span></td><td>${S.admin ? bdInput(id) : fmtBd(id)}</td><td>${S.admin ? satSel(id) : sg[id] ? 'Group ' + Number(sg[id]) : '<span class="faint">None</span>'}</td>${S.admin ? `<td class="num" style="white-space:nowrap">${lu.used} / ${allowInput(id)} + ${carryInput(id)}${lu.pending ? ` <span class="faint">(+${lu.pending})</span>` : ''}</td>` : ''}<td class="num">${wfh}</td><td class="num">${S.admin || id === S.me ? pctHTML(officeStats(id, m + '-01', todayKey()).pct) : '<span class="faint">—</span>'}</td>${S.admin ? (() => { const w = wfhOverWeeksInMonth(id, m); return `<td class="num" ${w ? 'style="color:var(--danger)"' : ''}>${w}</td>`; })() : ''}<td class="num">${open.length}</td><td class="num" ${over ? 'style="color:var(--danger)"' : ''}>${over}</td>
+      return `<tr><td>${who(id)}</td>${S.admin ? `<td>${roleCell(id)}</td><td>${dnInput(id)}</td>` : ''}<td>${awayChip(s)}</td><td>${S.admin ? bdInput(id) : fmtBd(id)}</td><td>${S.admin ? satSel(id) : sg[id] ? 'Group ' + Number(sg[id]) : '<span class="faint">None</span>'}</td>${S.admin ? `<td class="num" style="white-space:nowrap">${lu.used} / ${allowInput(id)} + ${carryInput(id)}${lu.pending ? ` <span class="faint">(+${lu.pending})</span>` : ''}</td>` : ''}<td class="num">${wfh}</td><td class="num">${S.admin || id === S.me ? pctHTML(officeStats(id, m + '-01', todayKey()).pct) : '<span class="faint">—</span>'}</td>${S.admin ? (() => { const w = wfhOverWeeksInMonth(id, m); return `<td class="num" ${w ? 'style="color:var(--danger)"' : ''}>${w}</td>`; })() : ''}<td class="num">${open.length}</td><td class="num" ${over ? 'style="color:var(--danger)"' : ''}>${over}</td>
       ${S.admin ? `<td style="text-align:right">${id !== S.me && TD.roleOf[id] !== 'owner' ? btn('remove', 'Remove', {uid: id, id: id}, null, 'small ghost') : ''}</td>` : ''}</tr>`;
     }).join('')}</tbody></table>` : '<div class="empty">No one has joined yet.</div>');
   if (S.admin) {
@@ -2328,7 +2367,7 @@ async function maybeImport() {
   renderAll();
 }
 async function ensureRegistered() {
-  if (S.registering || S.roster.has(S.me) || S.ro || isOwnerId(S.me)) return;
+  if (S.registering || S.roster.has(S.me) || S.ro || notOnTeam(S.me)) return;
   S.registering = true;
   try { await S.db.doc('people/' + S.me).set({joined: Date.now(), name: (window.TD && window.TD.nameOf[S.me]) || ''}); }
   catch (e) { if (e && e.code === 'invalid_argument') { S.ro = true; renderAll(); } }
@@ -2341,7 +2380,7 @@ async function seedRoster() {
   if (!Object.keys(TD.nameOf).length) return; // team list didn't load; change nothing
   seeded = true;
   for (const [id, name] of Object.entries(TD.nameOf)) {
-    if (isOwnerId(id)) continue;
+    if (notOnTeam(id)) continue;
     const ex = S.roster.get(id), email = TD.emailOf[id] || '';
     if (ex) { if (ex.removed || ex.email !== email) try { await S.db.doc('people/' + id).set({removed: false, removedBy: '', email}, {merge: true}); } catch (e) {} continue; }
     try { await S.db.doc('people/' + id).set({joined: Date.now(), name, email, addedBy: S.me}); } catch (e) {}
