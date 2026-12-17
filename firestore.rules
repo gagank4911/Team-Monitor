@@ -14,12 +14,15 @@ rules_version = '2';
 //   app's Team tab. Adding people or changing roles needs no change here.
 //
 // >>> owners() are the admins: always managers, can never be locked out, and may use any email
-//     (not only @1cell.ai). Keep identical to "owners" in config.js. <<<
+//     (not only @1cell.ai). They are listed in the database, in the document config/owners,
+//     field "emails" (array of lowercase emails). Edit that document in the Firebase console;
+//     nobody can change it from the app. <<<
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function ownersPath() { return /databases/$(database)/documents/config/owners; }
     function owners() {
-      return ['gagank4911@gmail.com', 'gagan.kumar@1cell.ai', 'sumit.halder@1cell.ai'];
+      return exists(ownersPath()) ? get(ownersPath()).data.get('emails', []) : [];
     }
 
     function myEmail() { return request.auth.token.email.lower(); }
@@ -44,6 +47,13 @@ service cloud.firestore {
 
     // person id of the signed-in team member
     function myId() { return get(memberPath()).data.id; }
+
+    // The owner list: readable by the team (and owners) so the app knows who the owners are.
+    // Console only: no one can change it from the app.
+    match /config/owners {
+      allow get: if verified();
+      allow list, write: if false;
+    }
 
     // The team list: who can sign in, their person id and role. Only managers change it.
     match /members/{email} {

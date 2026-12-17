@@ -432,12 +432,27 @@ body.signed-out .tabs,body.signed-out main.wrap,body.signed-out #signout{display
 
   <!-- TODAY -->
   <section class="view" id="view-today" hidden>
-    <div class="grid">
+    <div class="grid even">
       <div class="stack">
         <div class="card">
           <div class="punch" id="punch"><div class="empty">Loading your day…</div></div>
-          <div id="punch-fix"></div>
         </div>
+        <div class="card">
+          <div class="card-head"><h2>Extra work</h2><span class="sub">Worked past your hours or on a day off? Log it here.</span></div>
+          <form id="xw-form" novalidate>
+            <fieldset class="fs" id="xw-fs">
+              <div class="row2">
+                <label class="field"><span>Date</span><input type="date" id="xw-date"></label>
+                <label class="field"><span>Extra hours</span><input type="number" id="xw-hrs" min="0.25" max="16" step="0.25" placeholder="e.g. 2"></label>
+              </div>
+              <label class="field"><span>What you worked on</span><input id="xw-what" maxlength="200" autocomplete="off" placeholder="e.g. Sample verification backlog"></label>
+              <div class="form-foot"><span class="muted">Saving the same date again replaces that day's entry.</span><button class="btn primary" type="submit">Save extra work</button></div>
+            </fieldset>
+          </form>
+          <div class="list" id="xw-list" style="margin-top:12px"></div>
+        </div>
+      </div>
+      <div class="stack">
         <div class="card">
           <div class="card-head"><h2>My open tasks</h2><a class="btn small ghost" href="#tasks">All tasks</a></div>
           <div class="list" id="my-tasks"><div class="empty">Loading tasks…</div></div>
@@ -446,11 +461,6 @@ body.signed-out .tabs,body.signed-out main.wrap,body.signed-out #signout{display
           <div class="card-head"><h2>Waiting for your approval</h2><a class="btn small ghost" href="#leave">Review</a></div>
           <div id="appr-mini" class="muted">Nothing pending.</div>
         </div>
-      </div>
-      <div class="card">
-        <div class="card-head"><h2>Who's working today</h2><span class="sub mono" id="now-time"></span></div>
-        <div class="tally" id="tally"></div>
-        <div id="team-today"><div class="empty">Loading the team…</div></div>
       </div>
     </div>
   </section>
@@ -466,7 +476,7 @@ body.signed-out .tabs,body.signed-out main.wrap,body.signed-out #signout{display
               <div class="seg" role="group" aria-label="Request type">
                 <button type="button" data-type="leave" aria-pressed="true">Leave</button>
                 <button type="button" data-type="wfh" aria-pressed="false">Work from home</button>
-                <button type="button" data-type="reg" aria-pressed="false">Regularize</button>
+                <button type="button" data-type="reg" aria-pressed="false" hidden>Regularize</button>
               </div>
               <div class="fs" id="ap-reg-fields" hidden>
                 <p class="muted" style="margin:0">Forgot to check in or check out? Tell your manager when you actually worked. It counts once they approve it.</p>
@@ -554,11 +564,11 @@ body.signed-out .tabs,body.signed-out main.wrap,body.signed-out #signout{display
     </div>
   </section>
 
-  <!-- TIMESHEET -->
+  <!-- TIMESHEET: extra work -->
   <section class="view" id="view-timesheet" hidden>
     <div class="card">
       <div class="card-head">
-        <h2>Timesheet</h2>
+        <h2>Extra work timesheet</h2>
         <div class="filters">
           <select id="ts-person" aria-label="Person"></select>
           <input type="month" id="ts-month" aria-label="Month" style="width:auto">
@@ -567,6 +577,7 @@ body.signed-out .tabs,body.signed-out main.wrap,body.signed-out #signout{display
       </div>
       <div class="sumrow" id="ts-sum"></div>
       <div class="table-wrap" id="ts-table"><div class="empty">Loading…</div></div>
+      <p class="muted" style="margin:12px 0 0">Extra work is logged on the Today tab. Managers see everyone; employees see their own.</p>
     </div>
   </section>
 
@@ -676,7 +687,7 @@ body.signed-out .tabs,body.signed-out main.wrap,body.signed-out #signout{display
       </div>
       <div class="sumrow" id="stats-sum"></div>
       <div class="table-wrap" id="stats-table"><div class="empty">Loading…</div></div>
-      <p class="muted" style="margin:12px 0 0">On time = finished on or before the due date (tasks with no due date are left out). Hours count only days with both a check-in and a check-out, and leave out breaks (time between checking out and checking in again). Office % = office days ÷ working days so far, not counting approved leave (target 67%). Extra hours = time past the expected hours on a working day, or any time worked on a day off. Only managers see this tab.</p>
+      <p class="muted" style="margin:12px 0 0">On time = finished on or before the due date (tasks with no due date are left out). Working days = working days so far, not counting full days of approved leave. Office % = days not on approved WFH ÷ those working days (target 67%). Extra hours = what each person logged on the Today tab. Only managers see this tab.</p>
     </div>
   </section>
 
@@ -712,7 +723,7 @@ body.signed-out .tabs,body.signed-out main.wrap,body.signed-out #signout{display
             <div class="row2">
               <label class="field"><span>Default paid leave days / year</span><input type="number" id="st-allow" min="0" max="60" step="0.5"></label>
               <label class="field"><span>Max days carried to next year</span><input type="number" id="st-carry" min="0" max="60" step="0.5"></label>
-              <label class="field"><span>Expected hours / day</span><input type="number" id="st-hours" min="1" max="14" step="0.5"></label>
+              <label class="field" hidden><span>Expected hours / day</span><input type="number" id="st-hours" min="1" max="14" step="0.5"></label>
               <label class="field"><span>Max away per day</span><input type="number" id="st-max" min="1" max="20" step="1"></label>
             </div>
             <p class="muted" style="margin:0">Set a different number of leave days for one person in the "Leave taken / allowed + carried" column above; leave it empty to use the default. Unused paid leave carries into the next year, up to the max above; the carried number is worked out automatically, and you can type a different one for a person (for example their leftover from before the app was used). Max away per day: once this many people have asked for leave or WFH on a date, anyone else who asks gets a warning and their request is flagged in red.</p>
@@ -721,16 +732,16 @@ body.signed-out .tabs,body.signed-out main.wrap,body.signed-out #signout{display
               <label class="field"><span>the group on duty is</span><select id="st-anchor-group"><option value="1">Group 1</option><option value="2">Group 2</option><option value="3">Group 3</option><option value="4">Group 4</option><option value="5">Group 5</option></select></label>
             </div>
             <p class="muted" style="margin:0">Sundays are off. Each Saturday one group works, in turn (1 → 2 → 3 → 4 → 1); everyone else is off. Set each person's group in the Team overview table above.</p>
-            <div class="row3">
+            <div class="row3" hidden>
               <label class="field"><span>Office latitude</span><input type="number" id="st-olat" step="any" min="-90" max="90" placeholder="e.g. 28.4595"></label>
               <label class="field"><span>Office longitude</span><input type="number" id="st-olng" step="any" min="-180" max="180" placeholder="e.g. 77.0266"></label>
               <label class="field"><span>Counts as office within (m)</span><input type="number" id="st-orad" min="50" max="5000" step="10" placeholder="300"></label>
             </div>
-            <div class="fixrow" style="margin-top:0"><button class="btn small" type="button" id="st-ohere">Use my current location</button><span class="muted">Check-in locations are compared with this. An "Office" check-in farther away is shown in red. Leave empty to only show each location on a map.</span></div>
-            <div class="form-foot"><span class="muted">Days under the expected hours are flagged in timesheets.</span><button class="btn primary" type="submit">Save settings</button></div>
+            <div class="fixrow" style="margin-top:0" hidden><button class="btn small" type="button" id="st-ohere">Use my current location</button><span class="muted">Check-in locations are compared with this. An "Office" check-in farther away is shown in red. Leave empty to only show each location on a map.</span></div>
+            <div class="form-foot"><span class="muted"></span><button class="btn primary" type="submit">Save settings</button></div>
           </fieldset>
         </form>
-        <div class="note" style="margin-top:14px">Team members and managers are set in <b>config.js</b> and <b>firestore.rules</b>. Members can check in, request leave, assign tasks to anyone and update their own tasks, and see the team calendar (who is on leave or working from home) but only their own check-in locations. Managers can see everyone's check-in locations, approve leave, assign tasks to anyone, plan team bonding and change these settings.</div>
+        <div class="note" style="margin-top:14px">Team members and managers are kept in the database: add or remove people and change roles in the Team tab. Members log their extra work, request leave and WFH, assign tasks to anyone and update their own tasks, and see the team calendar (who is on leave or working from home). Managers also approve leave, see everyone's extra work timesheet and the team stats, plan team bonding and change these settings.</div>
       </div>
     </div>
   </section>
@@ -744,9 +755,10 @@ body.signed-out .tabs,body.signed-out main.wrap,body.signed-out #signout{display
 const $ = s => document.querySelector(s);
 const CFG = window.TRACKER_CONFIG || {};
 /* The team lives in the database (members/{email}: id, name, role). Managers change it in the Team tab.
-   config.js "owners" are always managers; config.js "team" is only used once, to fill an empty members list. */
+   Owners (always managers, may use any email) are in the database too: config/owners {emails: [...]},
+   edited only in the Firebase console. No emails are kept in the page. */
 const lc = e => String(e || '').trim().toLowerCase();
-const OWNERS = (CFG.owners || CFG.admins || []).map(lc);
+const OWNERS = []; // filled from config/owners after sign-in
 const DOMAIN = lc(CFG.allowedEmailDomain).replace(/^@/, '');
 const slug = n => String(n).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const byEmail = {}, nameOf = {}, emailOf = {}, roleOf = {};
@@ -759,20 +771,22 @@ function setMembers(docs) {
     roleOf[id] = OWNERS.includes(em) ? 'owner' : m.role === 'manager' ? 'manager' : 'member';
   }
 }
-/* Birthdays. Stored as "DD-MM". Set in the Team tab (settings/team.birthdays), with config.js birthdays as the default. */
+/* Birthdays. Stored as "DD-MM". Set in the Team tab (settings/team.birthdays). */
 const parseBd = v => { const m = String(v || '').trim().match(/^(\d{1,2})[-/.](\d{1,2})$/); if (!m) return null; const d = +m[1], mo = +m[2]; return d >= 1 && d <= 31 && mo >= 1 && mo <= 12 ? String(d).padStart(2, '0') + '-' + String(mo).padStart(2, '0') : null; };
-const CFG_BDAYS = {};
-for (const [name, v] of Object.entries(CFG.birthdays || {})) {
-  const bd = parseBd(v);
-  if (bd) CFG_BDAYS[slug(name)] = bd; else if (String(v || '').trim()) console.warn('Birthday skipped (use "DD-MM"):', name, v);
-}
-window.TD = {nameOf, emailOf, roleOf, byEmail, slug, lc, parseBd, cfgBdays: CFG_BDAYS, owners: OWNERS, domain: DOMAIN, onChange: null};
+window.TD = {nameOf, emailOf, roleOf, byEmail, slug, lc, parseBd, owners: OWNERS, domain: DOMAIN, onChange: null};
 
 let resolveCtx;
 const ctxP = new Promise(r => { resolveCtx = r; });
 window.claude = {use: async name => { const c = await ctxP; return c ? (c[name] || null) : null; }};
 
 const okDomain = e => !DOMAIN || lc(e).endsWith('@' + DOMAIN) || OWNERS.includes(lc(e)); // owners may use any email
+/* The owner list is readable only by signed-in, verified people the database rules accept (team-domain emails and owners).
+   Anyone else gets "permission denied", which means: not an owner. */
+async function loadOwners(fs) {
+  OWNERS.length = 0;
+  try { const d = await fs.doc('config/owners').get(); if (d.exists) OWNERS.push(...(d.data().emails || []).map(lc).filter(Boolean)); }
+  catch (e) { if (e && e.code !== 'permission-denied') console.error('Owner list', e); }
+}
 const MSG = {
   'auth/invalid-credential': 'Email or password is wrong.', 'auth/wrong-password': 'Email or password is wrong.',
   'auth/user-not-found': 'No account for that email. Press Create account.', 'auth/email-already-in-use': 'That email already has an account. Press Sign in.',
@@ -825,28 +839,21 @@ function start() {
   $('#signout').onclick = () => auth.signOut().then(() => location.reload());
 
   let started = false;
-  /* First sign-in by an owner while the members list is empty: copy config.js "team" into it,
-     keeping the same ids so existing data stays attached. */
+  /* First sign-in by an owner while the members list is empty (a brand-new database):
+     add the owner so they can open the Team tab and add everyone else. */
   async function importTeam(em) {
     const cur = await fs.collection('members').get();
     if (!cur.empty) return;
-    const batch = fs.batch(), now = Date.now(), admins = (CFG.admins || []).map(lc);
-    let mine = false;
-    for (const [name, email] of Object.entries(CFG.team || {})) {
-      const e = lc(email); if (!e) continue;
-      if (e === em) mine = true;
-      batch.set(fs.doc('members/' + e), {id: slug(name), name, role: admins.includes(e) ? 'manager' : 'member', addedBy: em, addedAt: now});
-    }
-    if (!mine) batch.set(fs.doc('members/' + em), {id: 'admin', name: 'Admin', role: 'manager', addedBy: em, addedAt: now});
-    await batch.commit();
+    await fs.doc('members/' + em).set({id: 'admin', name: 'Admin', role: 'manager', addedBy: em, addedAt: Date.now()});
   }
 
   auth.onAuthStateChanged(async u => {
     if (!u) { gate('signin'); return; }
-    if (!okDomain(u.email)) { auth.signOut(); gate('signin', `Only @${DOMAIN} email addresses can use Team Desk.`); return; }
     if (!u.emailVerified) { $('#a-vemail').textContent = u.email; gate('verify'); return; }
     if (started) return;
     started = true;
+    await loadOwners(fs);
+    if (!okDomain(u.email)) { started = false; auth.signOut(); gate('signin', `Only @${DOMAIN} email addresses can use Team Desk.`); return; }
     const em = lc(u.email), owner = OWNERS.includes(em);
     let mineDoc = await fs.doc('members/' + em).get().catch(() => null);
     if (owner && !(mineDoc && mineDoc.exists)) {
@@ -910,9 +917,9 @@ function satGroupOn(k) {
   const n = satGroupCount(), start = (Number(S.settings.satAnchorGroup) || 1) - 1;
   return (((weeks + start) % n) + n) % n + 1;
 }
-const TD = window.TD || {nameOf: {}, emailOf: {}, roleOf: {}, byEmail: {}, cfgBdays: {}, owners: [], slug: x => x, lc: x => String(x || '').trim().toLowerCase(), parseBd: () => null};
+const TD = window.TD || {nameOf: {}, emailOf: {}, roleOf: {}, byEmail: {}, owners: [], slug: x => x, lc: x => String(x || '').trim().toLowerCase(), parseBd: () => null};
 const parseBd = TD.parseBd;
-const bdOf = id => { const set = S.settings.birthdays || {}; return id in set ? set[id] : (TD.cfgBdays[id] || ''); };
+const bdOf = id => { const set = S.settings.birthdays || {}; return set[id] || ''; };
 const bdaysOn = k => { const want = k.slice(8) + '-' + k.slice(5, 7); return people().filter(id => bdOf(id) === want); };
 const satCrew = k => Object.entries(S.settings.satGroup || {}).filter(([id, g]) => Number(g) === satGroupOn(k) && S.roster.has(id) && !S.roster.get(id).removed).map(([id]) => id);
 function isWorkDay(uid, d) {
@@ -957,7 +964,7 @@ const S = {
   subs: new Map(), registering: false,
   view: 'today', mode: null, applyType: 'leave',
   calMonth: mkey(new Date()), taskFilter: 'mine',
-  ts: {person: null, month: mkey(new Date())}, tsCache: new Map(), tsLoading: new Set(), regForm: null, geo: new Map(),
+  ts: {person: 'all', month: mkey(new Date())}, tsCache: new Map(), tsLoading: new Set(), regForm: null, geo: new Map(),
   busy: false,
   bootAt: Date.now(), notifKnown: null, notifOpen: false, notifPrevSeen: 0,
 };
@@ -1107,18 +1114,20 @@ function leaveUsed(uid, year) {
   }
   return {used, pending};
 }
+/* Where someone works on day k: from approved WFH requests (no check-ins any more).
+   Old days that have a check-in keep the place they checked in from. */
+function wfhOn(uid, k, a) {
+  if (a && a.inAt) return a.mode === 'wfh';
+  return !!reqOn(uid, k, 'wfh');
+}
 function todayStatus(uid) {
-  const t = todayKey();
-  const a = S.att.get(uid)?.get(t);
-  if (a && a.inAt) {
-    if (a.outAt) return {k: 'out', label: 'Checked out', a};
-    return a.mode === 'wfh' ? {k: 'wfh', label: 'Working from home', a} : {k: 'office', label: 'In office', a};
-  }
+  const t = todayKey(), now = new Date();
   const lv = reqOn(uid, t, 'leave');
   if (lv) return {k: 'leave', label: lv.half ? 'Half-day leave' : 'On leave'};
-  if (reqOn(uid, t, 'wfh')) return {k: 'wfhplan', label: 'WFH · not in yet'};
-  const now = new Date();
-  return {k: 'idle', label: isWorkDay(uid, now) ? (now.getDay() === 6 ? 'Saturday duty · not in yet' : 'Not checked in') : offLabel(now)};
+  if (!isWorkDay(uid, now)) return {k: 'off', label: offLabel(now)};
+  if (wfhOn(uid, t, S.att.get(uid)?.get(t))) return {k: 'wfh', label: 'Working from home'};
+  if (reqOn(uid, t, 'wfh', ['pending'])) return {k: 'wfhplan', label: 'WFH · awaiting approval'};
+  return {k: 'office', label: now.getDay() === 6 ? 'Saturday duty · office' : 'In office'};
 }
 /* ---- team rules: 1 WFH per week, 67% office attendance, overtime ---- */
 const TARGET = 0.67;
@@ -1170,16 +1179,15 @@ function wfhOverWeeksInMonth(uid, m) {
   const weeks = new Set(monthDays(m).map(k => weekOf(k)[0]));
   return [...weeks].filter(w => wfhDays(uid, w, null).size > 1).length;
 }
+/* Working days so far in from..to (full days of approved leave left out), and how many were not WFH. */
 function officeStats(uid, from, to) {
   const t = todayKey(); let base = 0, office = 0;
   for (let d = pkey(from); dkey(d) <= to; d = addDays(d, 1)) {
     const k = dkey(d); if (k > t) break;
     if (!isWorkDay(uid, d)) continue;
-    const a = S.att.get(uid)?.get(k), inn = a && a.inAt;
-    if (k === t && !inn) continue;
-    if (!inn && reqOn(uid, k, 'leave')) continue;
-    if (inn && fullLeaveOn(uid, k)) continue; // worked on a leave day: left out, like other leave days
-    base++; if (inn && a.mode !== 'wfh') office++;
+    const lv = reqOn(uid, k, 'leave');
+    if (lv && !lv.half) continue;
+    base++; if (!wfhOn(uid, k, S.att.get(uid)?.get(k))) office++;
   }
   return {base, office, pct: base ? office / base : null};
 }
@@ -1209,7 +1217,10 @@ function regSessions(a, inAt, outAt) {
   }
   return [{in: inAt, out: outAt || null}];
 }
+/* Extra work: logged by the person on the Today tab as minutes (xMin) on that day's record.
+   Older days without a log fall back to time worked past the expected hours (from their old check-in/out). */
 function extraMs(uid, a) {
+  if (a && a.xMin != null) return Math.max(0, Number(a.xMin) || 0) * 60000;
   if (!a || !a.inAt || !a.outAt) return 0;
   const w = workedMs(a);
   if (!isWorkDay(uid, pkey(a.date))) return w;
@@ -1367,7 +1378,7 @@ function regFormHTML() {
   </div></td></tr>`;
 }
 const ordinal = n => n + (n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
-const chipClass = k => ({office: 'office', wfh: 'wfh', wfhplan: 'wfh pending', leave: 'leave', out: '', idle: ''}[k] || '');
+const chipClass = k => ({office: 'office', wfh: 'wfh', wfhplan: 'wfh pending', leave: 'leave', out: '', idle: '', off: ''}[k] || '');
 
 /* ---------- rendering ---------- */
 let rq = false;
@@ -1523,58 +1534,25 @@ function renderBanner() {
 
 function renderToday() {
   if (!ready()) return;
-  const t = todayKey(), now = Date.now();
-  $('#now-time').textContent = fmtTime(now);
-  // my punch card
-  const a = S.att.get(S.me)?.get(t);
+  const t = todayKey();
+  // my day
   const hr = new Date().getHours();
   const hello = `${hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening'}, ${esc(first(S.me))}`;
-  const lv = reqOn(S.me, t, 'leave'), wf = reqOn(S.me, t, 'wfh');
-  if (!S.mode) S.mode = wf ? 'wfh' : 'office';
-  let html;
-  if (!a || !a.inAt) {
-    const seg = `<div class="seg" role="group" aria-label="Where are you working today">
-      <button type="button" data-act="mode" data-mode="office" aria-pressed="${S.mode === 'office'}">Office</button>
-      <button type="button" data-act="mode" data-mode="wfh" aria-pressed="${S.mode === 'wfh'}">Home</button></div>`;
-    html = `<div class="hello">${hello}</div>
-      ${lv ? `<div class="note warn">You're on approved ${lv.half ? 'half-day ' : ''}leave today.${lv.half ? '' : ' If you work anyway, check in: today\'s leave is cancelled and the day goes back to your leave balance.'}</div>` : wf ? `<div class="note">Your work-from-home request for today is approved.</div>` : reqOn(S.me, t, 'wfh', ['pending']) ? `<div class="note">Your work-from-home request for today is waiting for approval.</div>` : S.mode === 'wfh' && !S.admin ? `<div class="note warn">To work from home, apply for WFH on the Leave &amp; WFH tab first.</div>` : `<div class="muted">You haven't checked in yet today.</div>`}
-      <div class="punch-actions">${seg}<button class="btn primary big" type="button" data-act="checkin" ${canAct() ? '' : 'disabled'}>${lv && !lv.half ? 'Check in and cancel today\'s leave' : 'Check in'}</button></div>
-      <div class="faint" style="font-size:12px">Your location is recorded once when you check in and once when you check out. Only managers can see it.</div>`;
-  } else if (!a.outAt) {
-    const ss = sessionsOf(a), cur = ss[ss.length - 1], br = breakMs(a);
-    html = `<div class="hello">${hello}</div>
-      <div><div class="clock">${esc(fmtDur(workedMs(a, now)))}<small>worked so far</small></div>
-      <div class="muted">${ss.length > 1 ? `Back since <span class="mono">${esc(fmtTime(cur.in))}</span> · ${ordinal(ss.length)} session · ${esc(fmtDur(br))} break` : `Checked in at <span class="mono">${esc(fmtTime(a.inAt))}</span>`} · <span class="chip ${a.mode === 'wfh' ? 'wfh' : 'office'}">${a.mode === 'wfh' ? 'Home' : 'Office'}</span> ${geoChip(geoOf(S.me, t)?.in, a.mode, 'In: ')}</div>
-      ${ss.length > 1 ? `<div class="faint mono" style="font-size:12px;margin-top:4px">${esc(sessText(a))}</div>` : ''}</div>
-      <div class="punch-actions"><button class="btn primary big" type="button" data-act="checkout" ${canAct() ? '' : 'disabled'}>Check out</button><span class="muted" style="font-size:12.5px">Going on a break? Check out now and check in again when you're back.</span></div>`;
-  } else {
-    const w = workedMs(a), br = breakMs(a), ss = sessionsOf(a);
-    const short = w / 3600000 < S.settings.hours;
-    html = `<div class="hello">${hello}</div>
-      <div><div class="clock">${esc(fmtDur(w))}<small>worked today</small></div>
-      <div class="muted"><span class="mono">${esc(ss.length > 1 ? sessText(a) : `${fmtTime(a.inAt)} → ${fmtTime(a.outAt)}`)}</span>${br ? ` · ${esc(fmtDur(br))} break` : ''} · <span class="chip ${a.mode === 'wfh' ? 'wfh' : 'office'}">${a.mode === 'wfh' ? 'Home' : 'Office'}</span> ${geoChip(geoOf(S.me, t)?.in, a.mode, 'In: ')} ${geoChip(geoOf(S.me, t)?.out, a.mode, 'Out: ')}${short ? ` · <span style="color:var(--leave)">under ${S.settings.hours}h</span>` : ''}</div></div>
-      <div class="punch-actions"><span class="chip">Checked out at ${esc(fmtTime(a.outAt))}</span><button class="btn primary" type="button" data-act="checkin-again" ${canAct() ? '' : 'disabled'}>Check in again</button><button class="btn small ghost" type="button" data-act="undo-out" ${canAct() ? '' : 'disabled'}>Undo check-out</button></div>
-      <div class="faint" style="font-size:12px">Back from a break? Check in again: the break isn't counted as work time.</div>`;
-  }
-  if (a && a.outAt) {
-    const ex = extraMs(S.me, a);
-    if (ex >= 15 * 60000) html += `<div class="note"><b>${esc(fmtDur(ex))}</b> extra today. ${a.otTask ? `Overtime work: “${esc(a.otTask)}”` : 'What did you work on?'}
-      <div class="fixrow"><input id="ot-task" maxlength="200" placeholder="e.g. Sample verification backlog" value="${esc(a.otTask || '')}" style="flex:1;min-width:180px" aria-label="Overtime work"><button class="btn small" type="button" data-act="ot-save" data-date="${t}" ${canAct() ? '' : 'disabled'}>${a.otTask ? 'Update' : 'Save'}</button></div></div>`;
-  }
+  const me = todayStatus(S.me);
   const os = officeStats(S.me, mkey(new Date()) + '-01', t);
-  html += `<div class="muted">Office attendance this month: ${pctHTML(os.pct)} <span class="faint">· target 67% · ${os.office} of ${os.base} working days in office</span></div>`;
-  setHTML($('#punch'), html);
-  // missed check-outs
-  const missed = [...(S.att.get(S.me)?.values() || [])].filter(x => x.inAt && !x.outAt && x.date < t).sort((x, y) => y.date.localeCompare(x.date)).slice(0, 3);
-  setHTML($('#punch-fix'), missed.map(x => `<div class="note warn" style="margin-top:14px">You didn't check out on <b>${esc(fmtDay(x.date))}</b> (last checked in ${esc(fmtTime(sessionsOf(x).slice(-1)[0].in))}).
-    <div class="fixrow"><label class="muted" for="fix-${x.date}">Left at</label><input type="time" id="fix-${x.date}" value="18:00"><button class="btn small" type="button" data-act="fix-out" data-date="${x.date}" ${canAct() ? '' : 'disabled'}>Save check-out</button></div></div>`).join('')
-    + (() => {
-      // forgot to check in at all: offer to regularize
-      const miss = missedDays(S.me);
-      if (!miss.length) return '';
-      return `<div class="note warn" style="margin-top:14px">No check-in on <b>${esc(miss.slice(0, 3).map(fmtDay).join(', '))}</b>${miss.length > 3 ? ` and ${miss.length - 3} more day${miss.length - 3 === 1 ? '' : 's'}` : ''}. Forgot to check in? Ask to regularize ${miss.length > 1 ? 'those days' : 'it'}.
-        <div class="fixrow">${miss.slice(0, 3).map(k => `<button class="btn small" type="button" data-act="reg-tab" data-date="${k}" ${canAct() ? '' : 'disabled'}>Regularize ${esc(fmtShort(k))}</button>`).join('')}</div></div>`;
-    })());
+  setHTML($('#punch'), `<div class="hello">${hello}</div>
+    <div><span class="chip ${chipClass(me.k)}">${esc(me.label)}</span></div>
+    ${me.k === 'office' && !S.admin ? '<div class="faint" style="font-size:12px">Working from home? Apply for WFH on the Leave &amp; WFH tab.</div>' : ''}
+    <div class="muted">Office attendance this month: ${pctHTML(os.pct)} <span class="faint">· target 67% · ${os.office} of ${os.base} working days in office</span></div>`);
+
+  // my extra work
+  $('#xw-fs').disabled = !canAct();
+  const xd = $('#xw-date'); xd.max = t; xd.min = xwMin(); if (!xd.value) xd.value = t;
+  const mineX = [...(S.att.get(S.me)?.values() || [])].filter(x => x.xMin != null && x.date >= xwMin()).sort((x, y) => y.date.localeCompare(x.date));
+  setHTML($('#xw-list'), mineX.length ? mineX.map(x => `<div class="item"><div class="main"><div class="title">${esc(x.otTask || '')}</div>
+    <div class="meta"><span>${esc(fmtDay(x.date))}</span><span class="chip accent nodot">+${esc(fmtDur(x.xMin * 60000))}</span></div></div>
+    <div class="acts"><button class="btn small ghost" type="button" data-act="xw-edit" data-date="${x.date}">Edit</button><button class="btn small ghost" type="button" data-act="xw-del" data-date="${x.date}" ${canAct() ? '' : 'disabled'}>Delete</button></div></div>`).join('')
+    : `<div class="empty">No extra work logged in the last ${XW_DAYS} days.</div>`);
 
   // my tasks
   const mine = allTasks().filter(x => x.uid === S.me && x.status !== 'done').sort(taskSort).slice(0, 6);
@@ -1589,31 +1567,6 @@ function renderToday() {
     setHTML($('#appr-mini'), (pend.length ? `${pend.length} request${pend.length > 1 ? 's' : ''} from ${[...new Set(pend.map(r => esc(first(r.uid))))].join(', ')}.` : xn ? '' : 'Nothing pending.')
       + (xn ? ` <a href="#tasks">${xn} extra-work task${xn > 1 ? 's' : ''} to approve.</a>` : ''));
   }
-
-  // team today
-  const ppl = people();
-  /* Statuses for everyone: in office, working from home, checked out, on leave, not checked in.
-     Someone who has checked out shows as "Checked out" with where they worked today (it changes back
-     if they check in again). A day off for that person shows as "Day off". */
-  const nowD = new Date();
-  const st = ppl.map(id => {
-    const s = todayStatus(id), a = s.a;
-    if (a && a.inAt && a.outAt) return {id, k: 'out', label: `Checked out · ${a.mode === 'wfh' ? 'Home' : 'Office'}`};
-    if (a && a.inAt) return a.mode === 'wfh' ? {id, k: 'wfh', label: 'Working from home'} : {id, k: 'office', label: 'In office'};
-    if (s.k === 'leave') return {id, k: 'leave', label: s.label};
-    if (!isWorkDay(id, nowD)) return {id, k: 'off', label: 'Day off'};
-    return {id, k: 'idle', label: 'Not checked in'};
-  });
-  const order = {office: 0, wfh: 1, out: 2, leave: 3, idle: 4, off: 5};
-  st.sort((x, y) => order[x.k] - order[y.k] || nm(x.id).localeCompare(nm(y.id)));
-  const c = k => st.filter(x => x.k === k).length;
-  setHTML($('#tally'), ppl.length ? [
-    [c('office'), 'in office', 'office'], [c('wfh'), 'working from home', 'wfh'], [c('out'), 'checked out', ''],
-    [c('leave'), 'on leave', 'leave'], [c('idle'), 'not checked in', ''], [c('off'), 'day off', '']].filter(x => x[0]).map(x => `<span class="chip ${x[2]}">${x[0]} ${x[1]}</span>`).join('') : '');
-  // Everyone (managers included) sees only the status: no times, hours or locations.
-  setHTML($('#team-today'), ppl.length ? `<div class="trow simple head"><span>Person</span><span>Status</span></div>` + st.map(x =>
-    `<div class="trow simple">${who(x.id)}<span><span class="chip ${chipClass(x.k)}">${esc(x.label)}</span></span></div>`
-  ).join('') : `<div class="empty">No one has joined yet. Teammates appear here the first time they open this page.</div>`);
 }
 
 function btn(act, label, x, status, cls = 'small') {
@@ -1849,6 +1802,8 @@ function monthDays(m) {
   for (let d = d0; d.getMonth() === d0.getMonth(); d = addDays(d, 1)) out.push(dkey(d));
   return out;
 }
+/* ---- Timesheet: extra work by person and month ----
+   Recent months come from the live data; older months are read once and cached. */
 function attForMonth(uid, m) {
   if (m + '-01' >= windowStart()) {
     const all = S.att.get(uid) || new Map();
@@ -1866,63 +1821,40 @@ function attForMonth(uid, m) {
   }
   return {map: new Map(), loading: true};
 }
-function timesheetRows(uid, m) {
-  const {map, loading} = attForMonth(uid, m);
-  const t = todayKey();
-  const rows = monthDays(m).filter(k => k <= t).map(k => {
-    const a = map.get(k), d = pkey(k);
-    const lv = reqOn(uid, k, 'leave');
-    let status, mode = '', inT = '', outT = '', hrs = null, cls = '', ex = 0, ot = '';
-    if (a && a.inAt) {
-      status = 'Present'; mode = a.mode === 'wfh' ? 'Home' : 'Office';
-      inT = fmtTime(a.inAt); outT = a.outAt ? fmtTime(a.outAt) : (k === t ? 'still in' : 'missing');
-      if (a.outAt) { hrs = workedMs(a) / 3600000; if (hrs < S.settings.hours && isWorkDay(uid, d)) cls = 'short'; ex = extraMs(uid, {...a, date: k}) / 3600000; ot = a.otTask || ''; }
-    } else if (lv) { status = (CAT[lv.category] || '') + ' leave' + (lv.half ? ' (½)' : ''); }
-    else if (!isWorkDay(uid, d)) { status = offLabel(d); cls = 'wk'; }
-    else { status = k === t ? 'Not in yet' : 'No record'; }
-    const rs = a && a.reg ? a.reg.status : '';
-    const reg = rs === 'pending' ? 'Regularization pending' : rs === 'approved' && a.regularized ? 'Regularized' : rs === 'rejected' ? 'Regularization declined' : '';
-    const wol = !!(a && a.inAt && fullLeaveOn(uid, k)); // worked on a day of approved leave
-    const g = a && a.inAt ? geoOf(uid, k) : null;
-    const nS = sessionsOf(a).length, brk = nS > 1 ? breakMs(a) / 3600000 : 0, sess = nS > 1 ? sessText(a) : '';
-    return {k, status, mode, inT, outT, hrs, cls, ex, ot, reg, regReason: a && a.reg ? a.reg.reason || '' : '', wol, gIn: g && g.in, gOut: g && g.out, am: a && a.mode, brk, sess};
-  });
+const tsPeople = () => S.admin ? (S.ts.person === 'all' ? people() : [S.ts.person]) : [S.me];
+function extraRows(m) {
+  let loading = false; const rows = [];
+  for (const uid of tsPeople()) {
+    const r = attForMonth(uid, m); if (r.loading) loading = true;
+    for (const [k, a] of r.map) {
+      const ms = extraMs(uid, {...a, date: k});
+      if (ms >= 15 * 60000) rows.push({k, uid, h: ms / 3600000, what: a.otTask || ''});
+    }
+  }
+  rows.sort((x, y) => y.k.localeCompare(x.k) || nm(x.uid).localeCompare(nm(y.uid)));
   return {rows, loading};
 }
 function renderTimesheet() {
   if (!ready()) return;
-  const ppl = S.admin ? people() : [S.me];
   const psel = $('#ts-person');
-  const opts = ppl.map(id => `<option value="${esc(id)}">${esc(nm(id))}${id === S.me ? ' (you)' : ''}</option>`).join('');
-  if (psel._h !== opts) { psel.innerHTML = opts; psel._h = opts; }
-  if (!ppl.includes(S.ts.person)) S.ts.person = ppl.includes(S.me) ? S.me : (ppl[0] || S.me);
-  psel.value = S.ts.person;
+  psel.hidden = !S.admin;
+  if (S.admin) {
+    const opts = `<option value="all">Everyone</option>` + people().map(id => `<option value="${esc(id)}">${esc(nm(id))}${id === S.me ? ' (you)' : ''}</option>`).join('');
+    if (psel._h !== opts) { psel.innerHTML = opts; psel._h = opts; }
+    if (S.ts.person !== 'all' && !people().includes(S.ts.person)) S.ts.person = 'all';
+    psel.value = S.ts.person;
+  }
   const mi = $('#ts-month'); if (mi.value !== S.ts.month) mi.value = S.ts.month; mi.max = mkey(new Date());
   $('#ts-csv').hidden = !S.dl;
-  const {rows, loading} = timesheetRows(S.ts.person, S.ts.month);
+  const {rows, loading} = extraRows(S.ts.month);
   if (loading) { setHTML($('#ts-table'), '<div class="empty">Loading that month…</div>'); setHTML($('#ts-sum'), ''); return; }
-  const present = rows.filter(r => r.status === 'Present');
-  const totalH = present.reduce((s, r) => s + (r.hrs || 0), 0);
-  const withH = present.filter(r => r.hrs != null);
-  const leaveDays = rows.filter(r => /leave/.test(r.status)).length;
-  setHTML($('#ts-sum'), `<div><b>${present.length}</b><span>Days worked</span></div><div><b>${present.filter(r => r.mode === 'Home').length}</b><span>From home</span></div>
-    <div><b>${fmtDur(totalH * 3600000)}</b><span>Total hours</span></div><div><b>${withH.length ? fmtDur(totalH / withH.length * 3600000) : '—'}</b><span>Average per day</span></div>
-    <div><b>${fmtDur(rows.reduce((s, r) => s + r.ex, 0) * 3600000)}</b><span>Extra hours</span></div><div><b>${pctHTML(officeStats(S.ts.person, S.ts.month + '-01', monthDays(S.ts.month).slice(-1)[0]).pct)}</b><span>Office attendance</span></div>`);
-  if (!rows.length) { setHTML($('#ts-table'), '<div class="empty">This month hasn\'t started yet.</div>'); return; }
-  const uid = S.ts.person, f = S.regForm;
-  const regChip = r => !r.reg ? '' : ` <span class="chip ${r.reg === 'Regularized' ? 'accent' : r.reg === 'Regularization declined' ? 'danger' : 'accent pending'} nodot" title="${esc(r.regReason)}">${esc(r.reg)}</span>`;
-  const regBtn = r => {
-    if (!canRegularize(uid, r.k) || /leave/.test(r.status) || (r.cls === 'wk' && !r.reg)) return '';
-    const open = f && f.uid === uid && f.k === r.k;
-    const need = r.status === 'No record' || r.outT === 'missing' || r.reg === 'Regularization declined';
-    return `<button class="btn small ${need ? '' : 'ghost'}" type="button" data-act="${open ? 'reg-close' : 'reg-open'}" data-uid="${esc(uid)}" data-date="${r.k}" ${canAct() ? '' : 'disabled'}>${open ? 'Close' : r.reg === 'Regularization pending' ? 'Edit request' : need ? 'Regularize' : 'Fix times'}</button>`;
-  };
-  const fe = document.activeElement, fid = fe && fe.dataset && fe.dataset.regf ? fe.id : null;
-  setHTML($('#ts-table'), `<table><thead><tr><th>Date</th><th>Status</th><th>Where</th><th>Location</th><th class="num">In</th><th class="num">Out</th><th class="num">Break</th><th class="num" title="Time worked, breaks left out">Hours</th><th class="num">Extra</th><th>Overtime work</th><th></th></tr></thead><tbody>
-    ${rows.slice().reverse().map(r => `<tr class="${r.cls}"><td>${esc(fmtDay(r.k))}</td><td style="white-space:nowrap">${r.status === 'Present' ? '<span class="chip office nodot">Present</span>' : /leave/.test(r.status) ? `<span class="chip leave nodot">${esc(r.status)}</span>` : r.status === 'No record' ? `<span class="chip danger nodot">No record</span>` : esc(r.status)}${r.wol ? ' <span class="chip leave nodot" title="Had approved leave this day but worked, so the leave was cancelled for this day">Worked on leave</span>' : ''}${regChip(r)}</td>
-    <td>${esc(r.mode)}</td><td>${r.gIn || r.gOut ? `<div class="geo-cell">${geoChip(r.gIn, r.am, 'In: ')}${geoChip(r.gOut, r.am, 'Out: ')}</div>` : ''}</td><td class="num">${esc(r.inT)}</td><td class="num">${r.outT === 'missing' ? '<span style="color:var(--danger)">missing</span>' : esc(r.outT)}</td><td class="num" ${r.sess ? `title="Worked ${esc(r.sess)}"` : ''}>${r.brk ? esc(fmtDur(r.brk * 3600000)) : ''}${r.sess ? `<div class="faint mono" style="font-size:11px;white-space:nowrap">${esc(r.sess)}</div>` : ''}</td><td class="num hrs">${r.hrs != null ? esc(fmtDur(r.hrs * 3600000)) : ''}</td><td class="num">${r.ex >= 0.25 ? `<b>+${esc(fmtDur(r.ex * 3600000))}</b>` : ''}</td><td>${esc(r.ot)}</td><td style="text-align:right">${regBtn(r)}</td></tr>${f && f.uid === uid && f.k === r.k ? regFormHTML() : ''}`).join('')}
-    </tbody></table>`);
-  if (fid && document.activeElement !== $('#' + fid)) $('#' + fid)?.focus({preventScroll: true});
+  const many = S.admin && S.ts.person === 'all';
+  const total = rows.reduce((s, r) => s + r.h, 0);
+  setHTML($('#ts-sum'), `<div><b>${total ? fmtDur(total * 3600000) : '—'}</b><span>Extra hours</span></div><div><b>${new Set(rows.map(r => r.k)).size}</b><span>Days with extra work</span></div>`
+    + (many ? `<div><b>${new Set(rows.map(r => r.uid)).size}</b><span>People</span></div>` : ''));
+  setHTML($('#ts-table'), rows.length ? `<table><thead><tr><th>Date</th>${many ? '<th>Person</th>' : ''}<th class="num">Extra hours</th><th>What they worked on</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td style="white-space:nowrap">${esc(fmtDay(r.k))}</td>${many ? `<td>${who(r.uid)}</td>` : ''}<td class="num"><b>+${esc(fmtDur(r.h * 3600000))}</b></td><td>${r.what ? esc(r.what) : '<span class="faint">—</span>'}</td></tr>`).join('')}
+    </tbody></table>` : `<div class="empty">No extra work logged in ${esc(fmtMonth(S.ts.month))}.</div>`);
 }
 
 function renderTeam() {
@@ -1951,7 +1883,7 @@ function renderTeam() {
   setHTML($('#roster'), ppl.length ? `<table><thead><tr><th>Person</th>${S.admin ? '<th>Role</th><th>Display name</th>' : ''}<th>Today</th><th>Birthday</th><th>Saturday group</th>${S.admin ? `<th class="num">Leave taken / allowed + carried ${year}</th>` : ''}<th class="num">WFH days this month</th><th class="num">Office % (month)</th>${S.admin ? '<th class="num">Weeks over 1 WFH</th>' : ''}<th class="num">Open tasks</th><th class="num">Overdue</th>${S.admin ? '<th></th>' : ''}</tr></thead><tbody>
     ${ppl.map(id => {
       const s = todayStatus(id), lu = leaveUsed(id, year);
-      const wfh = [...(S.att.get(id)?.values() || [])].filter(a => a.date && a.date.startsWith(m) && a.inAt && a.mode === 'wfh' && !fullLeaveOn(id, a.date)).length;
+      const wfh = monthDays(m).filter(k => k <= todayKey() && isWorkDay(id, pkey(k)) && !fullLeaveOn(id, k) && wfhOn(id, k, S.att.get(id)?.get(k))).length;
       const open = tasks.filter(x => x.uid === id && x.status !== 'done');
       const over = open.filter(x => x.due && x.due < todayKey()).length;
       return `<tr><td>${who(id)}</td>${S.admin ? `<td>${roleCell(id)}</td><td>${dnInput(id)}</td>` : ''}<td><span class="chip ${chipClass(s.k)}">${esc(s.label)}</span></td><td>${S.admin ? bdInput(id) : fmtBd(id)}</td><td>${S.admin ? satSel(id) : sg[id] ? 'Group ' + Number(sg[id]) : '<span class="faint">None</span>'}</td>${S.admin ? `<td class="num" style="white-space:nowrap">${lu.used} / ${allowInput(id)} + ${carryInput(id)}${lu.pending ? ` <span class="faint">(+${lu.pending})</span>` : ''}</td>` : ''}<td class="num">${wfh}</td><td class="num">${S.admin || id === S.me ? pctHTML(officeStats(id, m + '-01', todayKey()).pct) : '<span class="faint">—</span>'}</td>${S.admin ? (() => { const w = wfhOverWeeksInMonth(id, m); return `<td class="num" ${w ? 'style="color:var(--danger)"' : ''}>${w}</td>`; })() : ''}<td class="num">${open.length}</td><td class="num" ${over ? 'style="color:var(--danger)"' : ''}>${over}</td>
@@ -1983,45 +1915,35 @@ function renderStats() {
     const open = mine.filter(x => x.status !== 'done');
     const overdue = open.filter(x => x.due && x.due < t).length;
     const spans = done.filter(x => x.createdAt).map(x => (x.doneAt - x.createdAt) / DAY);
-    const att = [...(S.att.get(id)?.values() || [])].filter(a => a.inAt && a.date >= from && a.date <= to);
-    const closed = att.filter(a => a.outAt);
-    const hours = closed.reduce((s, a) => s + workedMs(a) / 3600000, 0);
-    const inMins = att.map(a => { const d = new Date(a.inAt); return d.getHours() * 60 + d.getMinutes(); });
+    const att = [...(S.att.get(id)?.values() || [])].filter(a => a.date >= from && a.date <= to);
     let leave = 0;
     for (const r of allReqs()) if (r.uid === id && r.type === 'leave' && r.status === 'approved') { const w = workedSet(r); eachWorkDay(r.from < from ? from : r.from, r.to > to ? to : r.to, k => { if (!w.has(k)) leave += r.half ? 0.5 : 1; }, id); }
-    const wol = att.filter(a => fullLeaveOn(id, a.date)).length;
+    const os = officeStats(id, from, to);
     return {id, done: done.length, rate: withDue.length ? onTime / withDue.length : null, withDue: withDue.length, open: open.length, overdue,
       avgDays: spans.length ? spans.reduce((a, b) => a + b, 0) / spans.length : null,
-      days: att.length, wfh: att.filter(a => a.mode === 'wfh' && !fullLeaveOn(id, a.date)).length, wol, hours, closedN: closed.length, avgH: closed.length ? hours / closed.length : null,
-      avgIn: inMins.length ? inMins.reduce((a, b) => a + b, 0) / inMins.length : null, missing: att.filter(a => !a.outAt && a.date < t).length, leave,
-      extra: closed.reduce((s, a) => s + extraMs(id, a), 0) / 3600000, office: officeStats(id, from, to).pct};
+      days: os.base, wfh: os.base - os.office, leave,
+      extra: att.reduce((s, a) => s + extraMs(id, a), 0) / 3600000, exDays: att.filter(a => extraMs(id, a) >= 15 * 60000).length, office: os.pct};
   });
   const sum = (k) => rows.reduce((s, r) => s + (r[k] || 0), 0);
   const allDue = sum('withDue'), allOnTime = rows.reduce((s, r) => s + (r.rate != null ? r.rate * r.withDue : 0), 0);
-  const allClosed = sum('closedN');
   setHTML($('#stats-sum'), `<div><b>${sum('done')}</b><span>Tasks finished</span></div>
     <div><b>${allDue ? Math.round(allOnTime / allDue * 100) + '%' : '—'}</b><span>Finished on time</span></div>
     <div><b>${sum('overdue')}</b><span>Overdue right now</span></div>
-    <div><b>${allClosed ? fmtDur(sum('hours') / allClosed * 3600000) : '—'}</b><span>Average day</span></div>`);
+    <div><b>${sum('extra') ? fmtDur(sum('extra') * 3600000) : '—'}</b><span>Extra hours logged</span></div>`);
   const maxDone = Math.max(1, ...rows.map(r => r.done));
   const rateCls = v => v >= 0.8 ? 'good' : v >= 0.5 ? 'mid' : 'low';
-  const hm = m => `${pad(Math.floor(m / 60))}:${pad(Math.round(m % 60))}`;
   rows.sort((a, b) => b.done - a.done || nm(a.id).localeCompare(nm(b.id)));
   setHTML($('#stats-table'), rows.length ? `<table><thead><tr><th>Person</th><th class="num">Tasks done</th><th class="num">On time</th><th class="num">Avg days to finish</th><th class="num">Open</th><th class="num">Overdue</th>
-    <th class="num">Days worked</th><th class="num">WFH</th><th class="num">Leave</th><th class="num">Hours</th><th class="num">Avg / day</th><th class="num">Extra hrs</th><th class="num">Office %</th><th class="num">Avg check-in</th><th class="num">Missed check-outs</th><th class="num" title="Days with approved leave that they worked anyway (the leave was cancelled for those days)">Worked on leave</th></tr></thead><tbody>
+    <th class="num">Working days</th><th class="num">WFH</th><th class="num">Leave</th><th class="num">Extra hrs</th><th class="num">Days with extra work</th><th class="num">Office %</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${who(r.id)}</td>
       <td class="num"><span class="bar"><i style="width:${Math.round(r.done / maxDone * 60)}px"></i>${r.done}</span></td>
       <td class="num">${r.rate == null ? '<span class="faint">—</span>' : `<span class="rate ${rateCls(r.rate)}">${Math.round(r.rate * 100)}%</span>`}</td>
       <td class="num">${r.avgDays == null ? '<span class="faint">—</span>' : r.avgDays.toFixed(1)}</td>
       <td class="num">${r.open}</td><td class="num" ${r.overdue ? 'style="color:var(--danger)"' : ''}>${r.overdue}</td>
       <td class="num">${r.days}</td><td class="num">${r.wfh}</td><td class="num">${r.leave}</td>
-      <td class="num">${r.hours ? fmtDur(r.hours * 3600000) : '<span class="faint">—</span>'}</td>
-      <td class="num ${r.avgH != null && r.avgH < S.settings.hours ? 'rate mid' : ''}">${r.avgH == null ? '<span class="faint">—</span>' : fmtDur(r.avgH * 3600000)}</td>
       <td class="num">${r.extra >= 0.25 ? fmtDur(r.extra * 3600000) : '<span class="faint">—</span>'}</td>
-      <td class="num">${pctHTML(r.office)}</td>
-      <td class="num">${r.avgIn == null ? '<span class="faint">—</span>' : hm(r.avgIn)}</td>
-      <td class="num" ${r.missing ? 'style="color:var(--danger)"' : ''}>${r.missing}</td>
-      <td class="num" ${r.wol ? 'style="color:var(--leave)"' : ''}>${r.wol}</td></tr>`).join('')}
+      <td class="num">${r.exDays}</td>
+      <td class="num">${pctHTML(r.office)}</td></tr>`).join('')}
     </tbody></table>` : '<div class="empty">No one on the team yet.</div>');
 }
 const CYC = ['Jan–Feb', 'Mar–Apr', 'May–Jun', 'Jul–Aug', 'Sep–Oct', 'Nov–Dec'];
@@ -2428,28 +2350,6 @@ async function seedRoster() {
     if (TD.nameOf[id] || d.removed) continue;
     try { await S.db.doc('people/' + id).update({removed: true, removedBy: 'team'}); } catch (e) {}
   }
-  // Saturday groups from config.js: applied while no groups have been set in the app,
-  // and again for anyone whose name changed in config.js (their old group entry is dropped)
-  const cfg = (window.TRACKER_CONFIG || {}).saturdayGroups || {};
-  const sg = {};
-  for (const [name, g] of Object.entries(cfg)) { const id = window.TD.slug(name); if (window.TD.nameOf[id] && Number(g)) sg[id] = Number(g); }
-  if (!Object.keys(sg).length) return;
-  try {
-    const cur = await S.db.doc('settings/team').get();
-    const have = cur.exists ? (cur.data().satGroup || {}) : {};
-    if (Object.keys(have).length) {
-      const stale = Object.keys(have).filter(id => !window.TD.nameOf[id]);
-      if (!stale.length) return;
-      const fixed = {...have};
-      stale.forEach(id => delete fixed[id]);
-      for (const [id, g] of Object.entries(sg)) if (!(id in fixed)) fixed[id] = g;
-      await S.db.doc('settings/team').set({...cur.data(), satGroup: fixed});
-      return;
-    }
-    const base = cur.exists ? cur.data() : {allowance: S.settings.allowance, hours: S.settings.hours, maxAway: S.settings.maxAway};
-    await S.db.doc('settings/team').set({...base, satGroup: sg, satAnchor: base.satAnchor || '2026-11-21', satAnchorGroup: base.satAnchorGroup || 1});
-    toast('Saturday groups set from config.js');
-  } catch (e) {}
 }
 function subscribeCore() {
   const timer = setTimeout(() => { if (S.status === 'loading') { S.status = 'offline'; renderAll(); } }, 10000);
@@ -2498,80 +2398,15 @@ document.addEventListener('click', e => {
   if (!b || b.disabled) return;
   const {act, uid, id, status} = b.dataset;
   const t = todayKey();
-  if (act === 'mode') { S.mode = b.dataset.mode; renderAll(); return; }
+  if (act === 'xw-edit') {
+    const a = S.att.get(S.me)?.get(b.dataset.date); if (!a) return;
+    $('#xw-date').value = a.date; $('#xw-hrs').value = +(a.xMin / 60).toFixed(2); $('#xw-what').value = a.otTask || '';
+    $('#xw-hrs').focus(); return;
+  }
   if (!canAct()) return;
-  if (act === 'checkin') {
-    const lv = fullLeaveOn(S.me, t);
-    if (lv && b.dataset.armed !== '1') {
-      b.dataset.armed = '1'; b.classList.add('armed'); const old = b.textContent; b.textContent = 'Click again to confirm';
-      setTimeout(() => { if (b.isConnected) { b.dataset.armed = ''; b.classList.remove('armed'); b.textContent = old; } }, 3500);
-      return;
-    }
-    const home = (S.mode || 'office') === 'wfh';
-    // Employees can check in from home only with a WFH request for today (approved or waiting for approval).
-    if (home && !lv && !S.admin && !reqOn(S.me, t, 'wfh', ['approved', 'pending'])) {
-      toast('Apply for work from home on the Leave & WFH tab first. You can check in from home once you have sent the request.', true);
-      return;
-    }
-    const n = home && !lv ? [...wfhDays(S.me, t, null)].filter(k => k !== t).length + 1 : 0;
-    const mode = S.mode || 'office';
-    // Checking in at the office cancels today's WFH request(s), so today isn't counted as a WFH day.
-    const wfhToday = home ? [] : [...(S.reqs.get(S.me) || [])].filter(([id, r]) => r.type === 'wfh' && !r.cancelled && r.from <= t && t <= r.to
-      && ['approved', 'pending'].includes(reqStatus(S.me, id, r)) && !officeSet(r).has(t)).map(([id]) => id);
-    guard(async () => {
-      const at = Date.now();
-      await S.db.doc(`people/${S.me}/attendance/${t}`).set({date: t, inAt: at, outAt: null, mode, sessions: [{in: at, out: null}]});
-      if (lv) await markWorked(S.me, lv, t);
-      for (const id of wfhToday) await S.db.doc(`leave/${S.me}/requests/${id}`).update({office: firebase.firestore.FieldValue.arrayUnion(t)});
-    }, lv ? "Checked in. Today's leave is cancelled and the day is back in your balance."
-      : n > 1 ? `Checked in. This is your ${ordinal(n)} WFH day this week (team rule: 1).` : 'Checked in')
-      .then(ok => { if (ok) captureLocation(t, 'in', mode); });
-  }
-  else if (act === 'ot-save') {
-    const v = ($('#ot-task')?.value || '').trim().slice(0, 200);
-    if (!v) { toast('Write what you worked on.', true); return; }
-    guard(() => S.db.doc(`people/${S.me}/attendance/${b.dataset.date}`).update({otTask: v}), 'Overtime work saved');
-  }
-  else if (act === 'checkout') {
-    const a = S.att.get(S.me)?.get(t); if (!a) return;
-    const at = Date.now(), ss = sessionsOf(a).map(x => ({...x}));
-    ss[ss.length - 1].out = at;
-    guard(() => S.db.doc(`people/${S.me}/attendance/${t}`).update({outAt: at, sessions: ss}), 'Checked out. Going on a break? Check in again when you\'re back.')
-      .then(ok => { if (ok) captureLocation(t, 'out', a.mode || 'office'); });
-  }
-  else if (act === 'checkin-again') {
-    const a = S.att.get(S.me)?.get(t); if (!a || !a.outAt) return;
-    const at = Date.now(), ss = sessionsOf(a).map(x => ({...x}));
-    ss.push({in: at, out: null});
-    guard(() => S.db.doc(`people/${S.me}/attendance/${t}`).update({outAt: null, sessions: ss}),
-      `Welcome back. ${fmtDur(at - a.outAt)} break, not counted as work time.`)
-      .then(ok => { if (ok) captureLocation(t, 'in' + ss.length, a.mode || 'office'); });
-  }
-  else if (act === 'undo-out') {
-    const a = S.att.get(S.me)?.get(t); if (!a) return;
-    const ss = sessionsOf(a).map(x => ({...x}));
-    ss[ss.length - 1].out = null;
-    guard(() => S.db.doc(`people/${S.me}/attendance/${t}`).update({outAt: null, sessions: ss}), 'Check-out undone');
-  }
-  else if (act === 'fix-out') {
-    const date = b.dataset.date, v = $('#fix-' + date).value;
-    const a = S.att.get(S.me)?.get(date);
-    if (!v || !a) return;
-    const [h, mi] = v.split(':').map(Number);
-    const d = pkey(date); d.setHours(h, mi, 0, 0);
-    const ss = sessionsOf(a).map(x => ({...x})), last = ss[ss.length - 1];
-    if (d.getTime() <= last.in) { toast(`Check-out has to be after you last checked in (${fmtTime(last.in)}).`, true); return; }
-    last.out = d.getTime();
-    guard(() => S.db.doc(`people/${S.me}/attendance/${date}`).update({outAt: d.getTime(), sessions: ss, corrected: true}), 'Check-out saved');
-  }
-  else if (act === 'reg-open') {
-    const k = b.dataset.date;
-    if (!canRegularize(uid, k)) { toast(S.admin ? 'That day is too far back to change here.' : `You can only regularize the last ${REG_DAYS} days. Ask your manager.`, true); return; }
-    openRegForm(uid, k);
-    S.ts.person = uid; S.ts.month = k.slice(0, 7);
-    if (S.view !== 'timesheet') location.hash = '#timesheet';
-    renderAll();
-    setTimeout(() => { const el = $('#reg-in'); if (el) { el.scrollIntoView({block: 'center', behavior: 'smooth'}); el.focus({preventScroll: true}); } }, 60);
+  if (act === 'xw-del') {
+    const k = b.dataset.date, del = firebase.firestore.FieldValue.delete();
+    guard(() => S.db.doc(`people/${S.me}/attendance/${k}`).update({xMin: del, otTask: del, xAt: del}).then(() => S.tsCache.delete(S.me + '|' + k.slice(0, 7))), 'Extra work deleted');
   }
   else if (act === 'reg-close') { S.regForm = null; renderAll(); }
   else if (act === 'reg-tab') { openRegTab(b.dataset.date); location.hash = '#leave'; updateForms(); setTimeout(() => $('#rg-in').focus(), 60); }
@@ -2724,6 +2559,23 @@ $('#apply-form').addEventListener('submit', async e => {
   if (ok) { $('#ap-reason').value = ''; $('#ap-half').checked = false; }
 });
 $('#tk-extra').addEventListener('change', () => renderAll());
+/* Extra work: one entry per day, on that day's record in people/{me}/attendance/{date}: xMin (minutes), otTask (what), xAt. */
+const XW_DAYS = 30; // how far back someone can log extra work
+const xwMin = () => dkey(addDays(new Date(), -XW_DAYS));
+$('#xw-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!canAct()) return;
+  const k = $('#xw-date').value, h = Number($('#xw-hrs').value), what = $('#xw-what').value.trim().slice(0, 200);
+  if (!k) { toast('Pick the date.', true); $('#xw-date').focus(); return; }
+  if (k > todayKey()) { toast("You can't log extra work for a future date.", true); return; }
+  if (k < xwMin()) { toast(`You can only log the last ${XW_DAYS} days. Ask your manager.`, true); return; }
+  if (!(h >= 0.25 && h <= 16)) { toast('Enter the extra hours, between 0.25 and 16.', true); $('#xw-hrs').focus(); return; }
+  if (!what) { toast('Write what you worked on.', true); $('#xw-what').focus(); return; }
+  const had = S.att.get(S.me)?.get(k)?.xMin != null;
+  const ok = await guard(() => S.db.doc(`people/${S.me}/attendance/${k}`).set({date: k, xMin: Math.round(h * 60), otTask: what, xAt: Date.now()}, {merge: true})
+    .then(() => S.tsCache.delete(S.me + '|' + k.slice(0, 7))), had ? `Extra work for ${fmtShort(k)} updated` : 'Extra work saved');
+  if (ok) { $('#xw-hrs').value = ''; $('#xw-what').value = ''; $('#xw-date').value = todayKey(); }
+});
 $('#task-form').addEventListener('submit', async e => {
   e.preventDefault();
   if (!canAct()) return;
@@ -2898,10 +2750,19 @@ document.addEventListener('click', async e => {
   catch (err) { toast("Couldn't copy here. Select the text from the tooltip instead.", true); }
 });
 $('#sp-period').addEventListener('change', renderAll);$('#sp-period').addEventListener('change', renderAll);
-$('#ts-person').addEventListener('change', e => { S.ts.person = e.target.value; S.regForm = null; renderAll(); });
-$('#ts-month').addEventListener('change', e => { if (e.target.value) { S.ts.month = e.target.value; S.regForm = null; renderAll(); } });
-// keep what's typed in the regularize form, so a live update re-rendering the table doesn't lose it
-['input', 'change'].forEach(ev => document.addEventListener(ev, e => { const k = e.target.dataset && e.target.dataset.regf; if (k && S.regForm) S.regForm[k] = e.target.value; }));
+$('#ts-person').addEventListener('change', e => { S.ts.person = e.target.value; renderAll(); });
+$('#ts-month').addEventListener('change', e => { if (e.target.value) { S.ts.month = e.target.value; renderAll(); } });
+$('#ts-csv').addEventListener('click', async () => {
+  if (!S.dl) return;
+  const {rows, loading} = extraRows(S.ts.month);
+  if (loading) return;
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const csv = ['Date,Person,Extra hours,What they worked on'].concat(rows.map(r => [r.k, nm(r.uid), r.h.toFixed(2), r.what].map(q).join(','))).join('\n');
+  const who = !S.admin ? nm(S.me) : S.ts.person === 'all' ? 'team' : nm(S.ts.person);
+  const name = who.replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '') || 'team';
+  try { await S.dl.save({filename: `extra-work-${name}-${S.ts.month}.csv`, data: csv}); }
+  catch (e) { if (e && e.code !== 'declined') toast("Couldn't prepare the download here.", true); }
+});
 $('#cal-prev').addEventListener('click', () => { const d = pkey(S.calMonth + '-01'); d.setMonth(d.getMonth() - 1); S.calMonth = mkey(d); renderAll(); });
 $('#cal-next').addEventListener('click', () => { const d = pkey(S.calMonth + '-01'); d.setMonth(d.getMonth() + 1); S.calMonth = mkey(d); renderAll(); });
 /* Theme picker: Auto follows the device; Light / Dark are remembered on this device. */
@@ -2916,16 +2777,6 @@ $('#cal-next').addEventListener('click', () => { const d = pkey(S.calMonth + '-0
   });
 })();
 $('#cal-today').addEventListener('click', () => { S.calMonth = mkey(new Date()); renderAll(); });
-$('#ts-csv').addEventListener('click', async () => {
-  if (!S.dl) return;
-  const {rows, loading} = timesheetRows(S.ts.person, S.ts.month);
-  if (loading) return;
-  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const csv = ['Date,Status,Where,Check in,Check out,Hours,Extra hours,Overtime work,Regularization,Regularization reason,Check-in location,Check-out location,Break hours,Work sessions'].concat(rows.map(r => [r.k, r.status + (r.wol ? ' (worked on leave)' : ''), r.mode, r.inT, r.outT, r.hrs != null ? r.hrs.toFixed(2) : '', r.ex ? r.ex.toFixed(2) : '', r.ot, r.reg, r.reg ? r.regReason : '', geoText(r.gIn, r.am), geoText(r.gOut, r.am), r.brk ? r.brk.toFixed(2) : '', r.sess].map(q).join(','))).join('\n');
-  const name = nm(S.ts.person).replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '') || 'person';
-  try { await S.dl.save({filename: `timesheet-${name}-${S.ts.month}.csv`, data: csv}); }
-  catch (e) { if (e && e.code !== 'declined') toast("Couldn't prepare the download here.", true); }
-});
 /* Add a teammate: creates their team membership (sign-in access + role) and their board entry */
 $('#add-form').addEventListener('submit', e => {
   e.preventDefault();
@@ -2984,7 +2835,6 @@ async function boot() {
   if (!S.me) { S.status = 'nodb'; renderAll(); return; }
   if ((await user.can('data.write')) === false) S.ro = true;
   document.body.classList.toggle('is-admin', S.admin);
-  if (!S.ts.person) S.ts.person = S.me;
   route();
   subscribeCore();
   renderAll();

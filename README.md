@@ -1,20 +1,20 @@
 # Team Desk
 
-Attendance, leave/WFH, tasks, timesheets, stats and team bonding for the team. It runs as a static website on **GitHub Pages**, with data stored in **Google Firebase** (free Spark plan).
+Leave/WFH, extra work, tasks, stats and team bonding for the team. It runs as a static website on **GitHub Pages**, with data stored in **Google Firebase** (free Spark plan).
 
 ## What it does
 
 | Tab | Who sees it | What it's for |
 |---|---|---|
 | Calendar | Managers | Month view of who is on leave or WFH, Saturday duty, days over the "max away" limit |
-| Today | Everyone | Check in (Office / Home) and check out, live view of who's working, my open tasks |
+| Today | Everyone | Log extra work (date, hours, what you worked on), my open tasks |
 | Leave & WFH | Everyone | Request leave or WFH; managers approve or decline |
 | Tasks | Everyone | Task board; managers assign to anyone, members add their own |
-| Timesheet | Everyone (managers: anyone's) | Daily check-in/out, hours, extra hours, overtime work, CSV download |
+| Timesheet | Everyone (managers: everyone's) | Extra work by month: date, person, extra hours, what they worked on. CSV download |
 | Team | Everyone | Team overview; managers set Saturday groups, display names and settings |
 | Team bonding | Everyone (managers edit) | One activity per two-month cycle, done / planned / missed |
 | Docker images | Everyone (managers edit) | Images in the private registry: each repo's versions with tags, digest, commit note, push date and who pushed. Managers import by pasting `aws ecr describe-images` output (all repos at once; the command is shown in the app), `list-images` output or the team sheet |
-| Stats | Managers | Tasks, hours, extra hours, office % per person |
+| Stats | Managers | Tasks, working days, WFH, leave, extra hours, office % per person |
 
 ### Notifications
 
@@ -27,9 +27,10 @@ Press **Turn on desktop alerts** in the panel to get a pop-up on your computer w
 
 ### Team rules built in
 
-- **Hours:** expected 8 hours a day (10:00–18:00), set in Team settings. Time past that, or any time on a day off, counts as **extra hours**. After checking out with extra time, people describe what they worked on.
-- **WFH:** 1 day per week. A second WFH day in a week shows a warning on the request form, is flagged red for the manager, and checking in from home a second time shows a reminder.
-- **Office attendance:** target 67% = office days ÷ working days so far, not counting approved leave. Shown on each person's Today card, in Team overview and in Stats.
+- **No check-in / check-out.** Everyone is counted as working on their working days unless they have approved leave or WFH.
+- **Extra work:** anyone who works past their hours or on a day off logs it on the Today tab: date, hours and what they worked on (up to 30 days back; one entry per day, saving again replaces it).
+- **WFH:** 1 day per week. A second WFH day in a week shows a warning on the request form, and is flagged red for the manager.
+- **Office attendance:** target 67% = days not on approved WFH ÷ working days so far, not counting approved leave. Shown on each person's Today card, in Team overview and in Stats.
 - **Saturdays:** 5 groups of 2 take turns (set in Team overview); everyone else is off. The calendar marks a Saturday in red if its group doesn't have exactly 2 people.
 - **Team bonding:** one activity every two months.
 
@@ -37,8 +38,8 @@ Press **Turn on desktop alerts** in the panel to get a pop-up on your computer w
 
 | | Members | Managers |
 |---|---|---|
-| Own check-in / check-out | ✓ | ✓ |
-| Other people's check-ins | — | ✓ |
+| Log own extra work | ✓ | ✓ |
+| See other people's extra work (Timesheet, Stats) | — | ✓ |
 | Own leave/WFH requests | ✓ (only they and managers can see them) | ✓ |
 | Approve / decline requests | — | ✓ |
 | Tasks | Update their own; add tasks for themselves | Assign to anyone, edit any |
@@ -52,7 +53,7 @@ These rules are enforced by the database (`firestore.rules`), not only by the pa
 | File | What it is |
 |---|---|
 | `index.html` | The website |
-| `config.js` | Firebase settings, team names and emails, manager list |
+| `config.js` | Firebase settings and allowed email domain. No emails |
 | `firestore.rules` | Database security rules, pasted into the Firebase console |
 | `.nojekyll` | Tells GitHub Pages to serve the files as they are |
 
@@ -67,12 +68,11 @@ These rules are enforced by the database (`firestore.rules`), not only by the pa
 
 ### 2. Fill in the team
 
-In **both** `config.js` and `firestore.rules`:
+The team is stored in the database, not in the code.
 
-- Replace the example emails with everyone's real work email (lowercase).
-- `admins`: the managers' emails.
+**Owners** (admins: always managers, never locked out, may use a non-company email): in Firebase console > Firestore > Data, create collection `config`, document `owners`, field `emails` of type **array**, one lowercase email per entry. Do this **before** publishing `firestore.rules`. Edit this document in the console to add or remove an owner; the app can't change it.
 
-The two lists must match. Names in `firestore.rules` are lowercase (`'sumit'` for `"Sumit"`).
+Everyone else is added in the app: **Team tab > Add a teammate**, with their work email (lowercase), role, birthday and Saturday group.
 
 ### 3. GitHub Pages
 
@@ -88,14 +88,16 @@ Firebase **Authentication > Settings > Authorized domains > Add domain** > `<you
 
 Each person opens the site, enters their work email and a password, clicks **Create account**, clicks the link in the verification email, then comes back and clicks **Continue**.
 
-The first time a manager signs in, everyone in `config.js` is added to the board. Then set the Saturday groups (2 people each) and the rota start date in the **Team** tab.
+The first time an owner signs in to an empty database, they are added as a manager. They then add everyone else in the **Team** tab and set the Saturday groups (2 people each) and the rota start date.
 
 ## Data in Firestore
 
 | Path | Contents |
 |---|---|
+| `config/owners` | `emails`: the owners. Console only |
+| `members/<email>` | The team list: `id`, `name`, `role` (member/manager). Who can sign in |
 | `people/<name>` | Team roster |
-| `people/<name>/attendance/<YYYY-MM-DD>` | `inAt`, `outAt` (ms), `mode` (office/wfh), `otTask` |
+| `people/<name>/attendance/<YYYY-MM-DD>` | Extra work: `xMin` (minutes), `otTask` (what), `xAt`. Older days also have check-in data (`inAt`, `outAt`, `mode`) |
 | `people/<name>/tasks/<id>` | Tasks |
 | `leave/<name>/requests/<id>` | Leave / WFH requests |
 | `approvals/<name>/items/<id>` | Manager decisions |
@@ -108,4 +110,4 @@ Browse or export everything in Firebase console > Firestore Database > Data.
 
 ## Adding or removing a person
 
-Add or remove them in `config.js` (commit to GitHub) and in `firestore.rules` (publish in Firebase). To take someone off the board, a manager clicks **Remove** in the Team tab.
+A manager uses the **Team** tab: **Add a teammate** to add someone, **Remove** to take them off. Nothing changes in the code. Owners are changed in the Firebase console (`config/owners`).
